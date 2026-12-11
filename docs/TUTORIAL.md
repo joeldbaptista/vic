@@ -372,41 +372,16 @@ current buffer or an optional address range.
 
 Without a range, the entire buffer is used.
 
-### Text case
-
-```
-:run upper          uppercase all text in range
-:run lower          lowercase all text in range
-```
-
 ### Whitespace
 
 ```
-:run trim           strip trailing whitespace from each line
-:run deindent       remove one indent level from each line
-:run deindent N     remove N indent levels
-:run wrap N         hard-wrap lines at column N (N must be >= 4)
+:run trimsel        strip leading and trailing whitespace from the selection
+:run trimsel 1      strip leading whitespace only
+:run trimsel 2      strip trailing whitespace only
 ```
 
-Example — wrap a long paragraph at 72 columns:
-```
-:'<,'>run wrap 72
-```
-
-### Lines
-
-```
-:run sort           sort lines alphabetically
-:run sort -r        sort in reverse order
-:run uniq           remove consecutive duplicate lines
-:run number         prepend "1. 2. 3. …" to each line
-```
-
-Example — sort and deduplicate:
-```
-:%run sort
-:%run uniq
-```
+`trimsel` works on the exact characters of the last visual selection (the
+`'<` and `'>` marks), not on whole lines; with no selection it uses the range.
 
 ### Alignment
 
@@ -433,20 +408,23 @@ long result  = 42;
 char c       = 'a';
 ```
 
-### Encoding
+### Shell equivalents
 
-```
-:run urlencode      percent-encode the range (RFC 3986 unreserved chars kept)
-:run urldecode      decode percent-encoded text (+ decoded as space)
+Line transformations that a standard tool already performs are not built in;
+filter the range through the tool instead:
 
-:run base64enc      base-64 encode the range (76-char wrapped lines)
-:run base64dec      base-64 decode the range
+| Instead of a built-in | Use |
+|---|---|
+| sort lines | `:%!sort` (`sort -r` to reverse) |
+| remove consecutive duplicates | `:%!uniq` |
+| upper / lower case | `:%!tr a-z A-Z` / `:%!tr A-Z a-z` |
+| strip trailing whitespace | `:%!sed 's/[[:space:]]*$//'` |
+| hard-wrap at 72 columns | `:%!fmt -w 72` |
+| number lines | `:%!nl -ba` |
+| base-64 encode / decode | `:%!base64` / `:%!base64 -d` |
+| escape as a JSON string | `:%!jq -Rs .` |
 
-:run jsonesc        escape the range as a JSON string value
-                    (" \ newline tab etc. become \", \\, \n, \t …)
-:run jsonunesc      unescape a JSON-escaped string back to plain text
-                    (\uXXXX decoded to UTF-8)
-```
+Use the `<` and `>` operators to shift indentation.
 
 ### External filters
 

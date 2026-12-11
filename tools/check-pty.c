@@ -1108,14 +1108,14 @@ static const struct tc cases[] = {
 	                          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxa\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxb\n"),
 	/* Redo must re-apply BOTH halves of the delete+insert replace. */
 	TC("filter-undo-redo",    ":%!sort\ru\x12:write\r",  "banana\napple\ncherry\n", "apple\nbanana\ncherry\n"),
-	TC("run-sort-undo-redo",  ":%run sort\ru\x12:write\r","banana\napple\ncherry\n", "apple\nbanana\ncherry\n"),
+	TC("run-convert-undo-redo", ":%run convert s2c\ru\x12:write\r", "my_var\nab_cd\n", "myVar\nabCd\n"),
 	/* A filter that exits 0 while writing to stderr must not have that
 	 * text inserted into the buffer. */
 	TC("filter-stderr-out",   ":%!sh -c 'echo WARN >&2; sort'\r:write\r",
 	                          "banana\napple\n", "apple\nbanana\n"),
 	/* The sentinel shortcut only applies when the last byte really is a
-	 * newline; base64dec leaves a non-newline tail. */
-	TC("filter-no-final-nl",  ":%run base64dec\r!!cat\r:write\r", "YWJj\n", "abc\n"),
+	 * newline; trimsel over the whole buffer leaves a non-newline tail. */
+	TC("filter-no-final-nl",  ":%run trimsel 2\r!!cat\r:write\r", "abc\n", "abc\n"),
 	/* '!' in visual BLOCK mode filters the covered lines linewise. */
 	TC("filter-visual-block", "\x16j!sort\r:write\r", "banana\napple\ncherry\n", "apple\nbanana\ncherry\n"),
 	/* Cancelling the ! prompt with ESC must leave the buffer and the
@@ -1128,7 +1128,7 @@ static const struct tc cases[] = {
 	 * skipped, so the insert must not be recorded as a chained undo entry
 	 * — an unanchored chain makes one 'u' swallow the previous command. */
 	TC("filter-sentinel-undo", "x:$!sed 's/^/X/'\ru:write\r", "abc\n\n", "bc\n\n"),
-	TC("run-sentinel-undo",    "x:$run number\ru:write\r",    "abc\n\n", "bc\n\n"),
+	TC("run-sentinel-undo",    "x:$run pipe sed 's/^/X/'\ru:write\r", "abc\n\n", "bc\n\n"),
 
 	/* :run pipe — the same filter, reached through the :run table.  With no
 	 * address the range is the whole buffer. */

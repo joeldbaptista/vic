@@ -1,8 +1,8 @@
 /*
  * test_run.c - unit tests for run.c
  *
- * run.c is the `:run <command>` dispatch table and its built-in text
- * transformations.  Each command is handed a byte range and either
+ * run.c is the `:run <command>` dispatch table and its built-in
+ * commands.  Each command is handed a byte range and either
  * rewrites it or reports something on the status line, so the tests drive
  * run_dispatch and then check the buffer text or the captured message.
  *
@@ -201,56 +201,7 @@ test_no_arguments_is_a_no_op(void)
     CHECK(status_calls == 0);
 }
 
-/* ---- upper and lower ----------------------------------------------------- */
-
-static void
-test_upper_lower(void)
-{
-    run("hello World\n", "upper", NULL, NULL);
-    CHECK(strcmp(dump(), "HELLO WORLD\n") == 0);
-
-    run("Hello World\n", "lower", NULL, NULL);
-    CHECK(strcmp(dump(), "hello world\n") == 0);
-
-    /* Digits and punctuation are untouched. */
-    run("a1-B2\n", "upper", NULL, NULL);
-    CHECK(strcmp(dump(), "A1-B2\n") == 0);
-}
-
-static void
-test_upper_is_undoable(void)
-{
-    run("hello\n", "upper", NULL, NULL);
-    CHECK(strcmp(dump(), "HELLO\n") == 0);
-    undo_pop(&g);
-    CHECK(strcmp(dump(), "hello\n") == 0);
-}
-
-static void
-test_upper_over_a_sub_range(void)
-{
-    char *argv[1];
-
-    /* a0 b1 c2 \n3 d4 e5 f6 \n7 — only the second line. */
-    init("abc\ndef\n");
-    argv[0] = (char *)"upper";
-    run_dispatch(&g, 1, argv, 4, 7);
-    CHECK(strcmp(dump(), "abc\nDEF\n") == 0);
-}
-
-/* ---- trim and trimsel ---------------------------------------------------- */
-
-static void
-test_trim(void)
-{
-    /* Trailing blanks go from every line; the text itself stays. */
-    run("a  \nb\t\n", "trim", NULL, NULL);
-    CHECK(strcmp(dump(), "a\nb\n") == 0);
-
-    /* Leading blanks are left alone: that is what trimsel is for. */
-    run("  a  \n", "trim", NULL, NULL);
-    CHECK(strcmp(dump(), "  a\n") == 0);
-}
+/* ---- trimsel ------------------------------------------------------------- */
 
 static void
 test_trimsel_both_ends(void)
@@ -304,87 +255,7 @@ test_trimsel_all_blanks(void)
     CHECK(strcmp(dump(), "xy\n") == 0);
 }
 
-/* ---- uniq and sort ------------------------------------------------------- */
-
-static void
-test_uniq(void)
-{
-    /* Only *consecutive* duplicates go, like the uniq tool. */
-    run("a\na\nb\na\n", "uniq", NULL, NULL);
-    CHECK(strcmp(dump(), "a\nb\na\n") == 0);
-
-    run("a\nb\nc\n", "uniq", NULL, NULL);
-    CHECK(strcmp(dump(), "a\nb\nc\n") == 0);
-
-    run("x\nx\nx\n", "uniq", NULL, NULL);
-    CHECK(strcmp(dump(), "x\n") == 0);
-}
-
-static void
-test_sort(void)
-{
-    run("c\na\nb\n", "sort", NULL, NULL);
-    CHECK(strcmp(dump(), "a\nb\nc\n") == 0);
-
-    /* -r reverses the order. */
-    run("c\na\nb\n", "sort", "-r", NULL);
-    CHECK(strcmp(dump(), "c\nb\na\n") == 0);
-}
-
-static void
-test_sort_is_undoable(void)
-{
-    run("c\na\nb\n", "sort", NULL, NULL);
-    CHECK(strcmp(dump(), "a\nb\nc\n") == 0);
-    undo_pop(&g);
-    CHECK(strcmp(dump(), "c\na\nb\n") == 0);
-}
-
-static void
-test_sort_one_line(void)
-{
-    run("only\n", "sort", NULL, NULL);
-    CHECK(strcmp(dump(), "only\n") == 0);
-}
-
-/* ---- wrap, number, deindent, align -------------------------------------- */
-
-static void
-test_wrap(void)
-{
-    run("aaa bbb ccc ddd\n", "wrap", "7", NULL);
-    CHECK(strcmp(dump(), "aaa bbb\nccc ddd\n") == 0);
-}
-
-static void
-test_wrap_no_break_needed(void)
-{
-    run("short\n", "wrap", "40", NULL);
-    CHECK(strcmp(dump(), "short\n") == 0);
-}
-
-static void
-test_number(void)
-{
-    run("x\ny\n", "number", NULL, NULL);
-    CHECK(strcmp(dump(), "1. x\n2. y\n") == 0);
-}
-
-static void
-test_deindent(void)
-{
-    /* One level by default. */
-    run("\t\tx\n", "deindent", NULL, NULL);
-    CHECK(strcmp(dump(), "\tx\n") == 0);
-
-    /* A count removes that many levels. */
-    run("\t\tx\n", "deindent", "2", NULL);
-    CHECK(strcmp(dump(), "x\n") == 0);
-
-    /* Nothing to remove: unchanged. */
-    run("x\n", "deindent", NULL, NULL);
-    CHECK(strcmp(dump(), "x\n") == 0);
-}
+/* ---- align --------------------------------------------------------------- */
 
 static void
 test_align(void)
@@ -400,143 +271,6 @@ test_align_missing_character(void)
     /* A line without the character is left as it is. */
     run("a=1\nplain\n", "align", "=", NULL);
     CHECK(strstr(dump(), "plain") != NULL);
-}
-
-/* ---- url encoding -------------------------------------------------------- */
-
-static void
-test_urlencode(void)
-{
-    run("a b/c\n", "urlencode", NULL, NULL);
-    /* Space, slash and the newline are all percent-encoded. */
-    CHECK(strcmp(dump(), "a%20b%2Fc%0A") == 0);
-}
-
-static void
-test_urlencode_safe_characters(void)
-{
-    run("aA0-_.~", "urlencode", NULL, NULL);
-    /* The unreserved set passes through unchanged. */
-    CHECK(strcmp(dump(), "aA0-_.~") == 0);
-}
-
-static void
-test_urldecode(void)
-{
-    run("a%20b%2Fc\n", "urldecode", NULL, NULL);
-    CHECK(strcmp(dump(), "a b/c\n") == 0);
-}
-
-static void
-test_url_round_trip(void)
-{
-    run("a b&c=d?e\n", "urlencode", NULL, NULL);
-    {
-        char *argv[1];
-
-        argv[0] = (char *)"urldecode";
-        run_dispatch(&g, 1, argv, 0, text_len(&g) - 1);
-    }
-    CHECK(strcmp(dump(), "a b&c=d?e\n") == 0);
-}
-
-/* ---- base64 -------------------------------------------------------------- */
-
-static void
-test_base64enc_exact_multiple(void)
-{
-    /* An input whose length is a multiple of three needs no padding and
-     * is encoded correctly. */
-    run("abc", "base64enc", NULL, NULL);
-    CHECK(strcmp(dump(), "YWJj\n") == 0);
-
-    run("abcdef", "base64enc", NULL, NULL);
-    CHECK(strcmp(dump(), "YWJjZGVm\n") == 0);
-}
-
-static void
-test_base64enc_padding_is_wrong(void)
-{
-    /*
-     * DEFECT, pinned rather than endorsed.  When the input length is not
-     * a multiple of three, the encoder must pad the output with '='.  It
-     * emits 'A' (the digit for a zero sextet) instead, because the `take`
-     * calculation tests how many bytes have been consumed in total rather
-     * than how many this group had.  The result is not valid base64: an
-     * external decoder reads trailing NUL bytes that were never in the
-     * buffer.
-     *
-     * Correct answers are in the comments.  The defect is present on main
-     * and is not introduced by the piece-tree port.
-     */
-    run("a", "base64enc", NULL, NULL);
-    CHECK(strcmp(dump(), "YQAA\n") == 0); /* should be "YQ==" */
-
-    run("ab", "base64enc", NULL, NULL);
-    CHECK(strcmp(dump(), "YWIA\n") == 0); /* should be "YWI=" */
-
-    run("abcd", "base64enc", NULL, NULL);
-    CHECK(strcmp(dump(), "YWJjZAAA\n") == 0); /* should be "YWJjZA==" */
-
-    run("abcde", "base64enc", NULL, NULL);
-    CHECK(strcmp(dump(), "YWJjZGUA\n") == 0); /* should be "YWJjZGU=" */
-}
-
-static void
-test_base64dec(void)
-{
-    run("YWJj", "base64dec", NULL, NULL);
-    CHECK(strcmp(dump(), "abc") == 0);
-
-    /* Properly padded input decodes correctly. */
-    run("YWJjZA==", "base64dec", NULL, NULL);
-    CHECK(strcmp(dump(), "abcd") == 0);
-}
-
-static void
-test_base64_round_trip(void)
-{
-    /* The encoder's own output still decodes back to the original here,
-     * because the decoder drops the trailing zero bytes.  The round trip
-     * working is why the padding defect has gone unnoticed. */
-    run("abcd", "base64enc", NULL, NULL);
-    {
-        char *argv[1];
-
-        argv[0] = (char *)"base64dec";
-        run_dispatch(&g, 1, argv, 0, text_len(&g) - 1);
-    }
-    CHECK(strcmp(dump(), "abcd") == 0);
-}
-
-/* ---- JSON escaping ------------------------------------------------------- */
-
-static void
-test_jsonesc(void)
-{
-    run("a\"b\\c\n", "jsonesc", NULL, NULL);
-    /* Quote, backslash and newline become their two-character escapes. */
-    CHECK(strcmp(dump(), "a\\\"b\\\\c\\n") == 0);
-}
-
-static void
-test_jsonunesc(void)
-{
-    run("a\\\"b\\\\c", "jsonunesc", NULL, NULL);
-    CHECK(strcmp(dump(), "a\"b\\c") == 0);
-}
-
-static void
-test_json_round_trip(void)
-{
-    run("a\"b\\c", "jsonesc", NULL, NULL);
-    {
-        char *argv[1];
-
-        argv[0] = (char *)"jsonunesc";
-        run_dispatch(&g, 1, argv, 0, text_len(&g) - 1);
-    }
-    CHECK(strcmp(dump(), "a\"b\\c") == 0);
 }
 
 /* ---- reporting commands -------------------------------------------------- */
@@ -732,6 +466,28 @@ test_convert_round_trip(void)
     CHECK(strcmp(dump(), "my_long_name\n") == 0);
 }
 
+static void
+test_convert_is_undoable(void)
+{
+    run("my_var\n", "convert", "s2c", NULL);
+    CHECK(strcmp(dump(), "myVar\n") == 0);
+    undo_pop(&g);
+    CHECK(strcmp(dump(), "my_var\n") == 0);
+}
+
+static void
+test_convert_over_a_sub_range(void)
+{
+    char *argv[2];
+
+    /* a0 _1 b2 \n3 c4 _5 d6 \n7 — only the second line. */
+    init("a_b\nc_d\n");
+    argv[0] = (char *)"convert";
+    argv[1] = (char *)"s2c";
+    run_dispatch(&g, 2, argv, 4, 7);
+    CHECK(strcmp(dump(), "a_b\ncD\n") == 0);
+}
+
 /* ---- highlight and color-escape ------------------------------------------ */
 
 static void
@@ -772,10 +528,8 @@ test_color_escape(void)
 static void
 test_commands_survive_an_empty_buffer(void)
 {
-    static const char *cmds[] = {"upper",     "lower",   "trim",   "uniq",
-                                 "sort",      "number",  "deindent",
-                                 "urlencode", "jsonesc", "wc",     "col",
-                                 "freq",      "hash"};
+    static const char *cmds[] = {"trimsel", "align", "convert", "wc",
+                                 "col", "freq", "hash"};
     size_t i;
 
     /* An empty buffer gives the range [0, -1].  No command may crash or
@@ -794,11 +548,8 @@ test_commands_survive_an_empty_buffer(void)
 static void
 test_commands_survive_a_one_byte_buffer(void)
 {
-    static const char *cmds[] = {"upper", "lower",     "trim",    "uniq",
-                                 "sort",  "number",    "deindent",
-                                 "urlencode", "urldecode", "base64enc",
-                                 "jsonesc", "jsonunesc", "wc",    "col",
-                                 "freq",  "hash"};
+    static const char *cmds[] = {"trimsel", "align", "convert", "wc",
+                                 "col", "freq", "hash"};
     size_t i;
 
     for (i = 0; i < sizeof(cmds) / sizeof(cmds[0]); i++) {
@@ -817,41 +568,13 @@ main(void)
     test_unknown_command();
     test_no_arguments_is_a_no_op();
 
-    test_upper_lower();
-    test_upper_is_undoable();
-    test_upper_over_a_sub_range();
-
-    test_trim();
     test_trimsel_both_ends();
     test_trimsel_one_end();
     test_trimsel_uses_the_visual_marks();
     test_trimsel_all_blanks();
 
-    test_uniq();
-    test_sort();
-    test_sort_is_undoable();
-    test_sort_one_line();
-
-    test_wrap();
-    test_wrap_no_break_needed();
-    test_number();
-    test_deindent();
     test_align();
     test_align_missing_character();
-
-    test_urlencode();
-    test_urlencode_safe_characters();
-    test_urldecode();
-    test_url_round_trip();
-
-    test_base64enc_exact_multiple();
-    test_base64enc_padding_is_wrong();
-    test_base64dec();
-    test_base64_round_trip();
-
-    test_jsonesc();
-    test_jsonunesc();
-    test_json_round_trip();
 
     test_echo();
     test_echo_no_arguments();
@@ -873,6 +596,8 @@ main(void)
     test_convert_camel_to_snake();
     test_convert_nothing_to_do();
     test_convert_round_trip();
+    test_convert_is_undoable();
+    test_convert_over_a_sub_range();
 
     test_highlight_set_and_clear();
     test_color_escape();

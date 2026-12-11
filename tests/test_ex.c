@@ -1039,26 +1039,26 @@ test_quit_with_more_files(void)
 static void
 test_run_dispatch(void)
 {
-    init("hello\n");
-    ex("ru upper");
+    init("my_var\n");
+    ex("ru convert s2c");
     /* :run hands the range to run.c, which is linked for real. */
-    CHECK(strcmp(dump(), "HELLO\n") == 0);
+    CHECK(strcmp(dump(), "myVar\n") == 0);
 }
 
 static void
 test_run_over_a_range(void)
 {
-    init("one\ntwo\n");
-    ex("2 ru upper");
-    CHECK(strcmp(dump(), "one\nTWO\n") == 0);
+    init("a_b\nc_d\n");
+    ex("2 ru convert s2c");
+    CHECK(strcmp(dump(), "a_b\ncD\n") == 0);
 }
 
 static void
 test_run_with_arguments(void)
 {
-    init("c\na\nb\n");
-    ex("ru sort -r");
-    CHECK(strcmp(dump(), "c\nb\na\n") == 0);
+    init("my_var\n");
+    ex("ru convert s2uc");
+    CHECK(strcmp(dump(), "MyVar\n") == 0);
 }
 
 static void

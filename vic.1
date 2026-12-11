@@ -409,39 +409,43 @@ _
 .PP
 Applies a built-in transformation to the buffer or an optional address range.
 Without a range, the entire buffer is used.
-.SS Text Case
-.nf
-:run upper          uppercase all text in range
-:run lower          lowercase all text in range
-.fi
 .SS Whitespace
 .nf
-:run trim           strip trailing whitespace from each line
-:run deindent       remove one indent level from each line
-:run deindent \fIN\fR     remove N indent levels
-:run wrap \fIN\fR         hard-wrap lines at column N (N must be >= 4)
+:run trimsel        strip leading and trailing whitespace from the selection
+:run trimsel 1      strip leading whitespace only
+:run trimsel 2      strip trailing whitespace only
 .fi
-.SS Lines
-.nf
-:run sort           sort lines alphabetically
-:run sort -r        sort in reverse order
-:run uniq           remove consecutive duplicate lines
-:run number         prepend "1. 2. 3. \&..." to each line
-.fi
+.B trimsel
+works on the exact characters of the last visual selection (the
+.B '<
+and
+.B '>
+marks), not on whole lines; with no selection it uses the range.
 .SS Alignment
 .nf
 :run align \fICHAR\fR     align all lines so the first occurrence of CHAR
                     starts at the same column (padded with spaces)
 .fi
-.SS Encoding
+.SS Shell Equivalents
+Line transformations that a standard tool already performs are not built
+in; filter the range through the tool instead:
+.PP
 .nf
-:run urlencode      percent-encode the range (RFC 3986 unreserved chars kept)
-:run urldecode      decode percent-encoded text (+ decoded as space)
-:run base64enc      base-64 encode the range (76-char wrapped lines)
-:run base64dec      base-64 decode the range
-:run jsonesc        escape the range as a JSON string value
-:run jsonunesc      unescape a JSON-escaped string back to plain text
+:%!sort             sort lines (\fBsort \-r\fR to reverse)
+:%!uniq             remove consecutive duplicate lines
+:%!tr a\-z A\-Z       uppercase (\fBtr A\-Z a\-z\fR to lowercase)
+:%!sed 's/[[:space:]]*$//'   strip trailing whitespace
+:%!fmt \-w 72        hard-wrap at 72 columns
+:%!nl \-ba           number lines
+:%!base64           base-64 encode (\fBbase64 \-d\fR to decode)
+:%!jq \-Rs .         escape the range as a JSON string
 .fi
+.PP
+To shift indentation use the
+.B <
+and
+.B >
+operators.
 .SS Statistics
 .nf
 :run wc             count lines, words, bytes in range

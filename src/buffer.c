@@ -525,7 +525,7 @@ buffer_replace_range(struct editor *g, int rs, int re,
 	 * content-equivalent only when the byte left behind is the same '\n'
 	 * the new content ends with, so the byte at re is checked too:
 	 * init_text_buffer appends a sentinel newline, but commands that
-	 * rewrite the tail (for example :run base64dec) can leave a
+	 * rewrite the tail (for example :run trimsel) can leave a
 	 * non-newline byte there, and skipping it then duplicates that byte
 	 * and drops the newline.
 	 *
