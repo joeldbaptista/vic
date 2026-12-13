@@ -15,9 +15,9 @@
 #include "pt.h"
 
 static const char TEXT[] =
-	"1. Hello there. This is a line.\n"
-	"2. And this is another line.\n"
-	"3. And this is the last line.\n";
+    "1. Hello there. This is a line.\n"
+    "2. And this is another line.\n"
+    "3. And this is the last line.\n";
 
 /* print n bytes of s, showing a newline as the two characters \n */
 static void
@@ -49,7 +49,7 @@ static void
 stats(struct ptree *t, const char *label)
 {
 	printf("%-26s len=%-3zu nls=%zu pieces=%zu check=%d\n",
-	    label, ptlen(t), ptnls(t), ptpieces(t), ptcheck(t));
+	       label, ptlen(t), ptnls(t), ptpieces(t), ptcheck(t));
 	printf("%-26s [", "");
 	show(t);
 	printf("]\n");
@@ -79,8 +79,8 @@ ex_new(void)
 	t = ptnew(s, strlen(TEXT));
 	stats(t, "after ptnew");
 	printf("ptnew cuts the text into pieces of at most 4096 bytes, so\n"
-	    "this short text is one piece.  ptcheck returns 1 while every\n"
-	    "tree invariant holds.\n");
+	       "this short text is one piece.  ptcheck returns 1 while every\n"
+	       "tree invariant holds.\n");
 	return t;
 }
 
@@ -98,9 +98,9 @@ ex_char(struct ptree *t)
 		putchar(ptchar(t, off));
 	printf("\n");
 	printf("ptchar(t, 0) = %d, the code of '%c'\n",
-	    ptchar(t, 0), ptchar(t, 0));
+	       ptchar(t, 0), ptchar(t, 0));
 	printf("ptchar(t, %zu) = %d, the first newline\n",
-	    nl1, ptchar(t, nl1));
+	       nl1, ptchar(t, nl1));
 	printf("ptchar(t, %zu) = %d, one past the end\n", n, ptchar(t, n));
 }
 
@@ -122,8 +122,8 @@ ex_chunk(struct ptree *t)
 		printf("]\n");
 	}
 	printf("ptchunk returns NULL at the end.  The pointer it returns\n"
-	    "stays valid only until the next ptinsert, which may move the\n"
-	    "add buffer.\n");
+	       "stays valid only until the next ptinsert, which may move the\n"
+	       "add buffer.\n");
 }
 
 /* ptget() copies a byte range into the caller's buffer */
@@ -143,7 +143,7 @@ ex_get(struct ptree *t)
 	putvis(buf, n);
 	printf("]\n");
 	printf("ptget returns the number of bytes copied, so compare it\n"
-	    "with the number asked for to detect the clip.\n");
+	       "with the number asked for to detect the clip.\n");
 }
 
 /*
@@ -167,7 +167,7 @@ ex_insert(struct ptree *t)
 	ptinsert(t, ptlen(t), s, strlen(s));
 	stats(t, "insert at ptlen, the end");
 	printf("an offset past the end is clipped to the end, so an insert\n"
-	    "at ptlen and an insert at a larger offset do the same thing.\n");
+	       "at ptlen and an insert at a larger offset do the same thing.\n");
 }
 
 /* ptdelete() removes n bytes at an offset, and ignores an empty range */
@@ -182,7 +182,7 @@ ex_delete(struct ptree *t)
 	ptdelete(t, ptlen(t) + 100, 3);
 	stats(t, "delete past the end: no-op");
 	printf("ptdelete clips a range that runs past the end, and returns\n"
-	    "without touching the tree when the offset itself is past it.\n");
+	       "without touching the tree when the offset itself is past it.\n");
 }
 
 /*
@@ -203,7 +203,8 @@ ex_lines(struct ptree *t)
 		printf("ptlinestart(t, %zu) = %-3zu ", line, off);
 		if (off == ptlen(t)) {
 			printf("the end: the text ends with a newline, so\n"
-			    "%34sthis last line is empty\n", "");
+			       "%34sthis last line is empty\n",
+			       "");
 			continue;
 		}
 		n = ptget(t, off, sizeof(buf), buf);
@@ -212,12 +213,14 @@ ex_lines(struct ptree *t)
 		printf("...]\n");
 	}
 	printf("ptlinestart(t, %zu) = %zu, which equals ptlen: there is no\n"
-	    "such line\n", nls + 5, ptlinestart(t, nls + 5));
+	       "such line\n",
+	       nls + 5, ptlinestart(t, nls + 5));
 	printf("\n");
 	for (k = 0; k <= 4; k++) {
 		off = k * ptlen(t) / 4;
 		printf("ptlineof(t, %-3zu) = %zu, the newlines before that"
-		    " offset\n", off, ptlineof(t, off));
+		       " offset\n",
+		       off, ptlineof(t, off));
 	}
 }
 
@@ -240,8 +243,9 @@ ex_typing(void)
 		ptinsert(t, ptlen(t), s + i, 1);
 	stats(t, "after one insert per byte");
 	printf("the %zu inserts share one piece.  An insert that appends to\n"
-	    "the end of the add buffer grows the last piece, so typing does\n"
-	    "not fragment the tree.\n", strlen(s));
+	       "the end of the add buffer grows the last piece, so typing does\n"
+	       "not fragment the tree.\n",
+	       strlen(s));
 	ptfree(t);
 }
 
@@ -262,7 +266,7 @@ main(void)
 	ex_typing();
 	head("ptfree");
 	printf("ptfree releases the pieces, the original buffer, the add\n"
-	    "buffer, and the tree itself.  It accepts NULL.\n");
+	       "buffer, and the tree itself.  It accepts NULL.\n");
 	ptfree(NULL);
 	return 0;
 }
