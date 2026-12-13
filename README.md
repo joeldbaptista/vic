@@ -217,11 +217,10 @@ Languages and names:
 ### Philosophy
 
 The project follows [Rob Pike's five programming rules](PRINCIPLES.md). Rule 3
-and Rule 4 govern the data structure choice.  The `main` branch uses a plain
-dynamic array, the simplest correct representation of a text buffer.  This
-branch tries a piece tree, which is a binary tree of pieces, one of the
-data structures Rule 4 lists, so that an edit costs a logarithmic number
-of tree steps instead of a move of every byte after the edit point.
+and Rule 4 govern the data structure choice.  The `main` branch a piece tree,
+which is a binary tree of pieces, one of the data structures Rule 4 lists, 
+so that an edit costs a logarithmic number of tree steps instead of a move of
+every byte after the edit point.
 
 Behaviour is encoded as data where possible — dispatch tables, option
 bitmasks, colorizer function pointers — rather than hardcoded control flow.
