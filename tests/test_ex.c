@@ -905,6 +905,31 @@ test_write_a_range(void)
 }
 
 static void
+test_write_partial_to_current(void)
+{
+    char path[64];
+    char cmd[128];
+
+    mktemp_path(path, sizeof(path));
+    init("one\ntwo\nthree\n");
+    g.current_filename = xstrdup(path);
+    ex("w");
+
+    /* A range written back to the current file is refused... */
+    ex("1,2 w");
+    CHECK(said("partial buffer"));
+    snprintf(cmd, sizeof(cmd), "1,2 w %s", path);
+    ex(cmd);
+    CHECK(said("partial buffer"));
+    CHECK(strcmp(slurp(path), "one\ntwo\nthree\n") == 0);
+
+    /* ...unless forced. */
+    ex("1,2 w!");
+    CHECK(strcmp(slurp(path), "one\ntwo\n") == 0);
+    unlink(path);
+}
+
+static void
 test_write_readonly(void)
 {
 	char path[64];
@@ -1126,97 +1151,98 @@ test_commands_survive_a_minimal_buffer(void)
 int
 main(void)
 {
-	static char tmpl[] = "/tmp/vic_test_ex_cache_XXXXXX";
+    static char tmpl[] = "/tmp/vic_test_ex_cache_XXXXXX";
 
-	/* operator.c persists the shared register under XDG_CACHE_HOME, and
-	 * ex.c writes rows and escapes to stdout. */
-	if (!mkdtemp(tmpl))
-		abort();
-	setenv("XDG_CACHE_HOME", tmpl, 1);
-	if (!freopen("/dev/null", "w", stdout))
-		abort();
+    /* operator.c persists the shared register under XDG_CACHE_HOME, and
+     * ex.c writes rows and escapes to stdout. */
+    if (!mkdtemp(tmpl))
+        abort();
+    setenv("XDG_CACHE_HOME", tmpl, 1);
+    if (!freopen("/dev/null", "w", stdout))
+        abort();
 
-	test_empty_command();
-	test_leading_colons_and_space();
-	test_comment();
-	test_unknown_command();
+    test_empty_command();
+    test_leading_colons_and_space();
+    test_comment();
+    test_unknown_command();
 
-	test_bare_line_address();
-	test_dollar_address();
-	test_dot_address();
-	test_relative_address();
-	test_range_address();
-	test_whole_file_address();
-	test_search_address();
-	test_mark_address();
-	test_invalid_address();
-	test_reversed_range();
-	test_line_number_report();
+    test_bare_line_address();
+    test_dollar_address();
+    test_dot_address();
+    test_relative_address();
+    test_range_address();
+    test_whole_file_address();
+    test_search_address();
+    test_mark_address();
+    test_invalid_address();
+    test_reversed_range();
+    test_line_number_report();
 
-	test_delete();
-	test_delete_is_undoable();
-	test_delete_range();
-	test_delete_abbreviations();
-	test_yank();
-	test_yank_range();
+    test_delete();
+    test_delete_is_undoable();
+    test_delete_range();
+    test_delete_abbreviations();
+    test_yank();
+    test_yank_range();
 
-	test_substitute();
-	test_substitute_first_only();
-	test_substitute_global_flag();
-	test_substitute_over_a_range();
-	test_substitute_whole_file();
-	test_substitute_regex();
-	test_substitute_anchors();
-	test_substitute_delete();
-	test_substitute_no_match();
-	test_substitute_is_undoable();
-	test_substitute_alternative_delimiter();
+    test_substitute();
+    test_substitute_first_only();
+    test_substitute_global_flag();
+    test_substitute_over_a_range();
+    test_substitute_whole_file();
+    test_substitute_regex();
+    test_substitute_anchors();
+    test_substitute_delete();
+    test_substitute_no_match();
+    test_substitute_is_undoable();
+    test_substitute_alternative_delimiter();
 
-	test_global_delete();
-	test_global_substitute();
-	test_vglobal_delete();
-	test_global_no_match();
+    test_global_delete();
+    test_global_substitute();
+    test_vglobal_delete();
+    test_global_no_match();
 
-	test_set_boolean();
-	test_set_tabstop();
-	test_set_several_options();
-	test_set_bad_option();
-	test_set_needs_two_letters();
+    test_set_boolean();
+    test_set_tabstop();
+    test_set_several_options();
+    test_set_bad_option();
+    test_set_needs_two_letters();
 
-	test_mark();
-	test_mark_with_an_address();
+    test_mark();
+    test_mark_with_an_address();
 
-	test_file_redisplays_the_status_line();
-	test_file_changes_the_name();
-	test_file_rejects_an_address();
-	test_list();
-	test_version();
-	test_features();
+    test_file_redisplays_the_status_line();
+    test_file_changes_the_name();
+    test_file_rejects_an_address();
+    test_list();
+    test_version();
+    test_features();
 
-	test_write_to_the_current_file();
-	test_write_to_a_named_file();
-	test_write_refuses_to_clobber();
-	test_write_a_range();
-	test_write_readonly();
-	test_write_and_quit();
+    test_write_to_the_current_file();
+    test_write_to_a_named_file();
+    test_write_refuses_to_clobber();
+    test_write_a_range();
+    test_write_partial_to_current();
+    test_write_readonly();
+    test_write_and_quit();
 
-	test_read_a_file();
-	test_read_is_undoable();
-	test_read_missing_file();
+    test_read_a_file();
+    test_read_is_undoable();
+    test_read_missing_file();
 
-	test_quit_clean();
-	test_quit_refuses_unsaved_changes();
-	test_quit_forced();
-	test_quit_with_more_files();
+    test_quit_clean();
+    test_quit_refuses_unsaved_changes();
+    test_quit_forced();
+    test_quit_with_more_files();
 
-	test_run_dispatch();
-	test_run_over_a_range();
-	test_run_with_arguments();
-	test_run_unknown();
+    test_run_dispatch();
+    test_run_over_a_range();
+    test_run_with_arguments();
+    test_run_unknown();
 
-	test_prefix_resolution();
-	test_dot_is_clamped_after_every_command();
-	test_commands_survive_a_minimal_buffer();
+    test_prefix_resolution();
+    test_dot_is_clamped_after_every_command();
+    test_commands_survive_a_minimal_buffer();
 
-	SUMMARY();
+    SUMMARY();
 }

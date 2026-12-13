@@ -1103,6 +1103,7 @@ colon_do_write(struct editor *g, const struct colon_state *cs)
 	 */
 	int q = cs->q, r = cs->r;
 	int should_write;
+	int to_current; /* target is the file being edited */
 	int size;
 	int l;
 	char *fn = g->current_filename;
@@ -1110,32 +1111,31 @@ colon_do_write(struct editor *g, const struct colon_state *cs)
 
 	should_write = (g->modified_count != 0 || cs->cmd[0] != 'x');
 	if (should_write) {
+		to_current = (fn != NULL);
 		if (cs->args[0]) {
 			struct stat statbuf;
 
 			exp = expand_args(g, cs->args);
 			if (exp == NULL)
 				return;
-		if (!cs->useforce && (fn == NULL || strcmp(fn, exp) != 0) &&
+			if (!cs->useforce && (fn == NULL || strcmp(fn, exp) != 0) &&
 			    stat(exp, &statbuf) == 0) {
 				status_line_bold(g, "File exists (:w! overrides)");
 				free(exp);
 				return;
 			}
+			to_current = (fn != NULL && strcmp(fn, exp) == 0);
 			fn = exp;
 			init_filename(g, fn);
 		} else if (g->readonly_mode && !cs->useforce && fn) {
 			status_line_bold(g, "'%s' is read only", fn);
 			return;
 		}
-		/* we should enforce if filename is the current filename */
-		if (!cs->useforce) {
-			if ((q != 0 || r != text_len(g) - 1) && 
-				g->current_filename && strcmp(fn, g->current_filename) == 0) {
-				status_line_bold(g, "Use ! to write partial buffer");
-				free(exp);
-				return;
-			}
+		if (!cs->useforce && to_current &&
+		    (q != 0 || r != text_len(g) - 1)) {
+			status_line_bold(g, "Use ! to write partial buffer");
+			free(exp);
+			return;
 		}
 		size = l = 0;
 		size = r - q + 1;
