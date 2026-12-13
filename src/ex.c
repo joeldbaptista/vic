@@ -1103,7 +1103,6 @@ colon_do_write(struct editor *g, const struct colon_state *cs)
 	 */
 	int q = cs->q, r = cs->r;
 	int should_write;
-	int is_arg_fname;
 	int size;
 	int l;
 	char *fn = g->current_filename;
@@ -1131,8 +1130,8 @@ colon_do_write(struct editor *g, const struct colon_state *cs)
 		}
 		/* we should enforce if filename is the current filename */
 		if (!cs->useforce) {
-			is_arg_fname = (cs->args[0] == '\0' || cs->args[0] == '%');
-			if ((q != 0 || r != text_len(g) - 1) && is_arg_fname) {
+			if ((q != 0 || r != text_len(g) - 1) && 
+				g->current_filename && strcmp(fn, g->current_filename) == 0) {
 				status_line_bold(g, "Use ! to write partial buffer");
 				free(exp);
 				return;
