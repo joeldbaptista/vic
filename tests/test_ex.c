@@ -905,6 +905,31 @@ test_write_a_range(void)
 }
 
 static void
+test_write_partial_to_current(void)
+{
+    char path[64];
+    char cmd[128];
+
+    mktemp_path(path, sizeof(path));
+    init("one\ntwo\nthree\n");
+    g.current_filename = xstrdup(path);
+    ex("w");
+
+    /* A range written back to the current file is refused... */
+    ex("1,2 w");
+    CHECK(said("partial buffer"));
+    snprintf(cmd, sizeof(cmd), "1,2 w %s", path);
+    ex(cmd);
+    CHECK(said("partial buffer"));
+    CHECK(strcmp(slurp(path), "one\ntwo\nthree\n") == 0);
+
+    /* ...unless forced. */
+    ex("1,2 w!");
+    CHECK(strcmp(slurp(path), "one\ntwo\n") == 0);
+    unlink(path);
+}
+
+static void
 test_write_readonly(void)
 {
     char path[64];
@@ -1197,6 +1222,7 @@ main(void)
     test_write_to_a_named_file();
     test_write_refuses_to_clobber();
     test_write_a_range();
+    test_write_partial_to_current();
     test_write_readonly();
     test_write_and_quit();
 
