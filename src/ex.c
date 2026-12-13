@@ -1103,6 +1103,7 @@ colon_do_write(struct editor *g, const struct colon_state *cs)
 	 */
 	int q = cs->q, r = cs->r;
 	int should_write;
+	int is_arg_fname;
 	int size;
 	int l;
 	char *fn = g->current_filename;
@@ -1116,7 +1117,7 @@ colon_do_write(struct editor *g, const struct colon_state *cs)
 			exp = expand_args(g, cs->args);
 			if (exp == NULL)
 				return;
-			if (!cs->useforce && (fn == NULL || strcmp(fn, exp) != 0) &&
+		if (!cs->useforce && (fn == NULL || strcmp(fn, exp) != 0) &&
 			    stat(exp, &statbuf) == 0) {
 				status_line_bold(g, "File exists (:w! overrides)");
 				free(exp);
@@ -1127,6 +1128,15 @@ colon_do_write(struct editor *g, const struct colon_state *cs)
 		} else if (g->readonly_mode && !cs->useforce && fn) {
 			status_line_bold(g, "'%s' is read only", fn);
 			return;
+		}
+		/* we should enforce if filename is the current filename */
+		if (!cs->useforce) {
+			is_arg_fname = (cs->args[0] == '\0' || cs->args[0] == '%');
+			if ((q != 0 || r != text_len(g) - 1) && is_arg_fname) {
+				status_line_bold(g, "Use ! to write partial buffer");
+				free(exp);
+				return;
+			}
 		}
 		size = l = 0;
 		size = r - q + 1;
