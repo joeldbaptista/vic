@@ -235,7 +235,7 @@ check: $(CHECKS)
 .PHONY: check unit-tests $(CHECKS)
 
 frmt:
-	clang-format -i src/*.c src/*.h tools/*.c
+	clang-format -i src/*.c src/*.h tools/*.c tests/*.c
 
 index:
 	grep -n -E '^[a-zA-Z][a-zA-Z0-9_]+\(' src/*.c > functions.idx

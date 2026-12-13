@@ -14,13 +14,14 @@
 
 static int fails;
 
-#define CHECK(c) do { \
-	if (!(c)) { \
-		fprintf(stderr, "%s:%d: CHECK(%s) failed\n", \
-		    __FILE__, __LINE__, #c); \
-		fails++; \
-	} \
-} while (0)
+#define CHECK(c)                                                     \
+	do {                                                         \
+		if (!(c)) {                                          \
+			fprintf(stderr, "%s:%d: CHECK(%s) failed\n", \
+			        __FILE__, __LINE__, #c);             \
+			fails++;                                     \
+		}                                                    \
+	} while (0)
 
 static size_t
 refnls(const char *s, size_t n)
