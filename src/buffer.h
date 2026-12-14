@@ -10,6 +10,9 @@ int char_insert(struct editor *g, int p, char c, int undo);
 void init_filename(struct editor *g, char *fn);
 void update_filename(struct editor *g, char *fn);
 int init_text_buffer(struct editor *g, char *fn);
+void autoread_stamp(struct editor *g, const char *fn);
+int autoread_changed(struct editor *g);
+int autoread_reload(struct editor *g);
 int string_insert(struct editor *g, int p, const char *s, int undo);
 int buffer_replace_range(struct editor *g, int rs, int re,
                          const char *new_buf, int new_len);

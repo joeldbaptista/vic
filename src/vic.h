@@ -128,6 +128,8 @@ enum {
 #define VI_CURSORSHAPE_INSERT (1 << 10)
 #define VI_SYNTAX (1 << 11)
 #define VI_CURSORSHAPE_EX (1 << 12)
+#define VI_AUTOREAD (1 << 13)
+#define VI_AUTOREADINTERVAL (1 << 14)
 
 #define IS_AUTOINDENT(g) ((g)->setops & VI_AUTOINDENT)
 #define IS_EXPANDTAB(g) ((g)->setops & VI_EXPANDTAB)
@@ -137,6 +139,7 @@ enum {
 #define IS_NUMBER(g) ((g)->setops & VI_NUMBER)
 #define IS_RELATIVENUMBER(g) ((g)->setops & VI_RELATIVENUMBER)
 #define IS_SYNTAX(g) ((g)->setops & VI_SYNTAX)
+#define IS_AUTOREAD(g) ((g)->setops & VI_AUTOREAD)
 
 #define OPTS_STR           \
 	"ai\0"             \
@@ -164,7 +167,11 @@ enum {
 	"syn\0"            \
 	"syntax\0"         \
 	"cshpe\0"          \
-	"cursorshapeex\0"
+	"cursorshapeex\0"   \
+	"ar\0"              \
+	"autoread\0"        \
+	"ari\0"             \
+	"autoreadinterval\0"
 
 #define SET_READONLY_FILE(flags) ((flags) |= 0x01)
 #define SET_READONLY_MODE(flags) ((flags) |= 0x02)
@@ -258,6 +265,14 @@ struct editor {
 	int color_escape; /* :run color-escape — render SGR escapes as colour */
 	int tabstop;
 	int cshp; /* cursor shape */
+
+	/* --- autoread (ar): re-read the file when it changes on disk --- */
+	int autoread_interval;    /* ari: tenths of a second between checks */
+	int autoread_valid;       /* 1 when the stamp below describes a file */
+	off_t autoread_size;      /* st_size when the buffer was last loaded */
+	ino_t autoread_ino;       /* st_ino likewise: catches a replaced file */
+	time_t autoread_mtime;    /* st_mtime likewise, whole seconds */
+	long autoread_mtime_nsec; /* the sub-second part of that mtime */
 
 	/* --- Screen & display --- */
 	unsigned rows, columns;
