@@ -330,6 +330,8 @@ of the last selection and can be used as ex addresses.
 | `cursorshapeinsert=N`           | `cshpi=N` | —       | terminal cursor shape in insert mode    |
 | `undofile`                      | `uf`      | off     | persist undo history across sessions    |
 | `syntax`                        | `syn`     | on      | syntax highlighting (`:set syntax` toggles) |
+| `autoread`                      | `ar`      | off     | re-read the file when it changes on disk (read-only buffers only) |
+| `autoreadinterval=N`            | `ari=N`   | 10      | tenths of a second between autoread checks |
 
 ---
 

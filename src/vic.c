@@ -1423,6 +1423,77 @@ cmd_ctx_from_parser(struct cmd_ctx *ctx, const struct parser *s)
 	ctx->raw_key = s->raw_key;
 }
 
+static int
+autoread_idle(struct editor *g)
+{
+	/*
+	 * == True if the editor is sitting idle and may re-read the file ==
+	 *
+	 * Guards the autoread wait in the main loop.  Each condition rules out
+	 * a state in which replacing the buffer would either lose work or be
+	 * seen by the user as the editor acting on its own:
+	 *
+	 *   - the option is on, and an interval was set;
+	 *   - the buffer is read-only, so there is nothing the user could have
+	 *     typed into it that a reload would discard.  Either reason counts:
+	 *     -R or -p, and a file that is not writable;
+	 *   - a file is open to re-read, and the stamp describes it;
+	 *   - the buffer is unmodified.  Read-only blocks :write, not editing,
+	 *     so a read-only buffer can still hold changes;
+	 *   - the editor is in Normal mode, outside any visual selection and
+	 *     outside a pending block insert;
+	 *   - no input is already waiting: no decoded byte in readbuffer, and
+	 *     no macro or paste replay queued in ioq;
+	 *   - the command parser is idle, so no half-typed command is on screen
+	 *     for the redraw to wipe out.
+	 */
+	return IS_AUTOREAD(g) && g->autoread_interval > 0 &&
+	       g->readonly_mode != 0 &&
+	       g->current_filename != NULL && g->autoread_valid &&
+	       g->modified_count == 0 &&
+	       g->cmd_mode == 0 && g->visual_mode == 0 &&
+	       g->vis_block_insert_active == 0 &&
+	       g->readbuffer[0] == '\0' && g->ioq_start == NULL &&
+	       g->cmd_parser.stg == STG_START && g->cmd_parser.m == 0 &&
+	       g->cmd_parser.k == 0 && g->cmd_parser.reg == '\0';
+}
+
+static void
+autoread_wait(struct editor *g)
+{
+	/*
+	 * == Wait for a keystroke, re-reading the file each time none arrives ==
+	 *
+	 * Called at the top of the main loop, in place of blocking straight
+	 * into get_one_char().  mysleep() waits up to one interval for input
+	 * and returns non-zero as soon as a key is pressed, so the only cost
+	 * this adds to an ordinary keystroke is one poll(2) that returns
+	 * immediately.
+	 *
+	 * On each expiry the file is stat'ed, and reloaded only if it changed,
+	 * so a file that sits still costs one stat per interval.  A file that
+	 * changes costs a full re-read, because the whole buffer is rebuilt
+	 * from it; appending to a very large file therefore re-reads all of it
+	 * each time.
+	 *
+	 * The loop exits as soon as a key is waiting, or as soon as the editor
+	 * stops being idle; a SIGINT leaves it by longjmp, through the
+	 * process_pending_signals call inside it.  No reload shows a status
+	 * message of its own: refresh and
+	 * show_status_line redraw the document and the regular status line,
+	 * which is what reports the new line count.
+	 */
+	while (autoread_idle(g) && mysleep(g->autoread_interval * 10) == 0) {
+		process_pending_signals(g);
+		if (!autoread_changed(g))
+			continue;
+		autoread_reload(g);
+		refresh(g, FALSE);
+		show_status_line(g);
+		term_cursor_shape_update_for_mode(g->cmd_mode);
+	}
+}
+
 void
 edit_file(struct editor *g, char *fn)
 {
@@ -1436,6 +1507,8 @@ edit_file(struct editor *g, char *fn)
 	 *
 	 * Main loop (while editing > 0):
 	 *   1. Process any deferred signals.
+	 *   1a. With autoread on, wait out the poll interval and re-read the
+	 *      file if it changed on disk (autoread_wait).
 	 *   2. Read one character (from ioq_start replay queue or terminal).
 	 *   3. Snapshot the current line for 'U' undo if dot moved to a new line.
 	 *   4. Handle visual-mode prefix sequences ('"', '+', 'a'/'i') inline.
@@ -1507,6 +1580,7 @@ edit_file(struct editor *g, char *fn)
 	redraw(g, FALSE);
 	while (g->editing > 0) {
 		process_pending_signals(g);
+		autoread_wait(g);
 		c = get_one_char(g);
 		process_pending_signals(g);
 		/* save a copy of the current line for the 'U' command */

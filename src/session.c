@@ -250,7 +250,9 @@ init_globals(struct editor *g)
 	            (CFG_NUMBER ? VI_NUMBER : 0) |
 	            (CFG_RELATIVENUMBER ? VI_RELATIVENUMBER : 0) |
 	            (CFG_UNDOFILE ? VI_UNDOFILE : 0) |
-	            (CFG_SYNTAX ? VI_SYNTAX : 0);
+	            (CFG_SYNTAX ? VI_SYNTAX : 0) |
+	            (CFG_AUTOREAD ? VI_AUTOREAD : 0);
+	g->autoread_interval = CFG_AUTOREADINTERVAL;
 	g->color_escape = CFG_COLORESCAPE ? 1 : 0;
 	g->newindent = -1;
 	g->line_count_cache_stamp = INT_MIN;

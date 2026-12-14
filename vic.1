@@ -40,7 +40,10 @@ restarts from the first.
 .SH OPTIONS
 .TP
 .B \-R
-Open file(s) in read-only mode.
+Open file(s) in read-only mode.  Read-only mode is also the
+precondition for the
+.B autoread
+option, which re-reads the file as it changes on disk.
 .TP
 .BI \-c " cmd"
 Execute the ex command
@@ -401,7 +404,40 @@ _
 \fBcursorshapeinsert=\fIN\fR	\fBcshpi=\fIN\fR	\(em	cursor shape in insert mode
 \fBundofile\fR	\fBuf\fR	off	persist undo history across sessions
 \fBsyntax\fR	\fBsyn\fR	on	syntax highlighting
+\fBcursorshapeex=\fIN\fR	\fBcshpe=\fIN\fR	\(em	cursor shape on the ex command line
+\fBautoread\fR	\fBar\fR	off	re-read the file when it changes on disk
+\fBautoreadinterval=\fIN\fR	\fBari=\fIN\fR	10	seconds/10 between autoread checks
 .TE
+.PP
+.B autoread
+re-reads the file and refreshes the display whenever the file changes
+on disk, which is how a growing file such as a log can be watched.  It
+applies only to a read-only buffer, so it does nothing unless
+.B \-R
+or
+.B \-p
+was given, or the file itself is not writable.  Within that, the check
+runs only while the editor is idle in Normal mode with an unmodified
+buffer and no command half-typed, so it never interrupts editing or
+discards work.
+.PP
+The cursor and the top line of the screen keep the byte offsets they
+had, so for a file that is only appended to they stay on the same
+lines; for a file rewritten above those offsets they do not, because no
+byte offset survives that.  A re-read discards undo history and marks,
+exactly as
+.B :edit
+does.  A file that has disappeared is left alone rather than reloaded
+as empty, and a file that was replaced rather than rewritten (log
+rotation) is detected and re-read.
+.PP
+Each check is one
+.BR stat (2),
+so a file that does not change is nearly free; each actual change costs
+a full re-read of the file, because the whole buffer is rebuilt from
+it.
+.B autoreadinterval
+is in tenths of a second, from 1 to 600.
 .SH RUN COMMANDS
 .B :[range] run
 .I command

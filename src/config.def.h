@@ -35,6 +35,18 @@
 #define CFG_TABSTOP 8
 
 /*
+ * ar — in read-only mode, re-read the file whenever it changes on disk and
+ * refresh the display.  The editor checks while it is idle, so a file being
+ * appended to (a log, for example) can be watched as it grows.  The option
+ * has no effect unless the buffer is read-only, which is the case under -R,
+ * under -p, or when the file itself is not writable.
+ */
+#define CFG_AUTOREAD 0
+
+/* ari — interval between those checks, in tenths of a second (1-600). */
+#define CFG_AUTOREADINTERVAL 10
+
+/*
  * cshp/cshpi/cshpe — cursor shape in Normal/Insert/Ex-command-line mode,
  * one of the CURSOR_STYLE_* constants (term.h): DEFAULT, BLINK_BLOCK,
  * BLOCK, BLINK_UNDERLINE, UNDERLINE, BLINK_PIPE, PIPE.

@@ -9,6 +9,9 @@
  * asked of them, which is how the undo bookkeeping is asserted here
  * without dragging in the undo stack itself.
  *
+ * The autoread_* tests work against real temporary files, because what
+ * they assert is how stat(2) sees a file change underneath the buffer.
+ *
  * Buffer contract: a live editor buffer always ends with '\n' (the
  * sentinel).  Positions are int byte offsets; text_len(&g) is one past
  * the last byte.
@@ -212,6 +215,19 @@ mkfile(char *path, size_t pathsz, const char *content)
 
 	snprintf(path, pathsz, "/tmp/vic_test_buffer_XXXXXX");
 	fd = mkstemp(path);
+	if (fd < 0)
+		abort();
+	if (write(fd, content, strlen(content)) != (ssize_t)strlen(content))
+		abort();
+	close(fd);
+}
+
+/* Append `content` to the file at `path`. */
+static void
+appendfile(const char *path, const char *content)
+{
+	int fd = open(path, O_WRONLY | O_APPEND);
+
 	if (fd < 0)
 		abort();
 	if (write(fd, content, strlen(content)) != (ssize_t)strlen(content))
@@ -863,6 +879,239 @@ test_file_write_bad_path(void)
 	CHECK(u_saves == 0);
 }
 
+/* ---- autoread ------------------------------------------------------------ */
+
+static void
+test_autoread_stamp_from_load(void)
+{
+	char path[64];
+
+	/* Every load stamps, so the buffer always knows the file it holds. */
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\n");
+	init_text_buffer(&g, path);
+	CHECK(g.autoread_valid == 1);
+	CHECK(g.autoread_size == 8);
+	CHECK(autoread_changed(&g) == 0);
+	unlink(path);
+}
+
+static void
+test_autoread_stamp_cleared_without_file(void)
+{
+	char path[64];
+
+	/* A buffer with no file behind it has nothing to re-read, so the stamp
+	 * is cleared rather than left describing the previous file. */
+	init("");
+	mkfile(path, sizeof(path), "one\n");
+	init_text_buffer(&g, path);
+	CHECK(g.autoread_valid == 1);
+	init_text_buffer(&g, NULL);
+	CHECK(g.autoread_valid == 0);
+	CHECK(autoread_changed(&g) == 0);
+	unlink(path);
+}
+
+static void
+test_autoread_stamp_cleared_for_missing_file(void)
+{
+	/* A file that does not exist yet is a new file; there is nothing on
+	 * disk to compare against. */
+	init("");
+	init_text_buffer(&g, (char *)"/no/such/dir/f");
+	CHECK(g.autoread_valid == 0);
+	CHECK(autoread_changed(&g) == 0);
+}
+
+static void
+test_autoread_stamp_cleared_for_directory(void)
+{
+	/* Only a regular file is watched. */
+	init("");
+	autoread_stamp(&g, "/tmp");
+	CHECK(g.autoread_valid == 0);
+}
+
+static void
+test_autoread_detects_append(void)
+{
+	char path[64];
+
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\n");
+	init_text_buffer(&g, path);
+	CHECK(autoread_changed(&g) == 0);
+
+	appendfile(path, "three\n");
+	CHECK(autoread_changed(&g) == 1);
+	unlink(path);
+}
+
+static void
+test_autoread_detects_replacement(void)
+{
+	char path[64];
+	char other[64];
+	struct timespec ts[2];
+	struct stat sb;
+
+	/*
+	 * A file replaced rather than rewritten — what log rotation does — is
+	 * caught by the inode comparison.  To show that it is the inode doing
+	 * the work, the replacement is given identical content (so st_size
+	 * matches) and then has the stamped modification time copied onto it
+	 * (so both halves of st_mtime match too).  The premise is asserted
+	 * before the conclusion, so a filesystem that cannot hold the
+	 * timestamp exactly fails here rather than passing for the wrong
+	 * reason.
+	 */
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\n");
+	init_text_buffer(&g, path);
+
+	mkfile(other, sizeof(other), "one\ntwo\n");
+	if (rename(other, path) < 0)
+		abort();
+	ts[0].tv_sec = g.autoread_mtime;
+	ts[0].tv_nsec = g.autoread_mtime_nsec;
+	ts[1] = ts[0];
+	if (utimensat(AT_FDCWD, path, ts, 0) < 0)
+		abort();
+
+	if (stat(path, &sb) < 0)
+		abort();
+	CHECK(sb.st_size == g.autoread_size);
+	CHECK(sb.st_mtime == g.autoread_mtime);
+	CHECK(sb.st_ino != g.autoread_ino);
+
+	CHECK(autoread_changed(&g) == 1);
+	unlink(path);
+}
+
+static void
+test_autoread_unreadable_file_is_left_alone(void)
+{
+	char path[64];
+
+	/* A file that has gone away is not reported as changed: reloading
+	 * would replace the buffer with nothing.  The next check sees it
+	 * again once it is back. */
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\n");
+	init_text_buffer(&g, path);
+	unlink(path);
+	CHECK(autoread_changed(&g) == 0);
+}
+
+static void
+test_autoread_reload_picks_up_new_content(void)
+{
+	char path[64];
+
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\n");
+	init_text_buffer(&g, path);
+	CHECK(strcmp(dump(), "one\ntwo\n") == 0);
+
+	appendfile(path, "three\n");
+	CHECK(autoread_reload(&g) == 14);
+	CHECK(strcmp(dump(), "one\ntwo\nthree\n") == 0);
+	/* The reload re-stamps, so the same change is not reported twice. */
+	CHECK(autoread_changed(&g) == 0);
+	unlink(path);
+}
+
+static void
+test_autoread_reload_preserves_position(void)
+{
+	char path[64];
+
+	/* The cursor and the top of the screen stay on the bytes they were on,
+	 * which for an appended-to file means the same lines. */
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\nthree\n");
+	init_text_buffer(&g, path);
+	g.dot = 5;         /* the 'w' of "two" */
+	g.screenbegin = 4; /* the line "two" */
+
+	appendfile(path, "four\n");
+	autoread_reload(&g);
+	CHECK(strcmp(dump(), "one\ntwo\nthree\nfour\n") == 0);
+	CHECK(g.dot == 5);
+	CHECK(g.screenbegin == 4);
+	unlink(path);
+}
+
+static void
+test_autoread_reload_clamps_into_a_shorter_file(void)
+{
+	char path[64];
+
+	/* The file got shorter, so both offsets are pulled back inside it. */
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\nthree\n");
+	init_text_buffer(&g, path);
+	g.dot = 12;
+	g.screenbegin = 8;
+
+	if (truncate(path, 4) < 0)
+		abort();
+	autoread_reload(&g);
+	CHECK(strcmp(dump(), "one\n") == 0);
+	CHECK(g.dot == text_len(&g) - 1);
+	CHECK(g.screenbegin == 0);
+	unlink(path);
+}
+
+static void
+test_autoread_reload_snaps_to_boundaries(void)
+{
+	char path[64];
+
+	/* screenbegin must name the start of a line, and dot the start of a
+	 * codepoint; the saved offsets are snapped to both. */
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\nthree\n");
+	init_text_buffer(&g, path);
+	g.screenbegin = 6; /* mid-way through "two" */
+	g.dot = 6;
+	autoread_reload(&g);
+	CHECK(g.screenbegin == 4);
+	CHECK(g.dot == 6);
+
+	/* A multi-byte character: dot lands on the lead byte, not inside it. */
+	init("");
+	mkfile(path, sizeof(path), "a\xc3\xa9z\n");
+	init_text_buffer(&g, path);
+	g.dot = 2; /* the continuation byte of the two-byte 'e-acute' */
+	autoread_reload(&g);
+	CHECK(g.dot == 1);
+	unlink(path);
+}
+
+static void
+test_autoread_reload_of_an_emptied_file(void)
+{
+	char path[64];
+
+	/* An emptied file still leaves the sentinel newline, so dot and
+	 * screenbegin have somewhere valid to land. */
+	init("");
+	mkfile(path, sizeof(path), "one\ntwo\n");
+	init_text_buffer(&g, path);
+	g.dot = 6;
+	g.screenbegin = 4;
+
+	if (truncate(path, 0) < 0)
+		abort();
+	autoread_reload(&g);
+	CHECK(strcmp(dump(), "\n") == 0);
+	CHECK(g.dot == 0);
+	CHECK(g.screenbegin == 0);
+	unlink(path);
+}
+
 int
 main(void)
 {
@@ -921,6 +1170,19 @@ main(void)
 	test_file_write_truncates();
 	test_file_write_no_name();
 	test_file_write_bad_path();
+
+	test_autoread_stamp_from_load();
+	test_autoread_stamp_cleared_without_file();
+	test_autoread_stamp_cleared_for_missing_file();
+	test_autoread_stamp_cleared_for_directory();
+	test_autoread_detects_append();
+	test_autoread_detects_replacement();
+	test_autoread_unreadable_file_is_left_alone();
+	test_autoread_reload_picks_up_new_content();
+	test_autoread_reload_preserves_position();
+	test_autoread_reload_clamps_into_a_shorter_file();
+	test_autoread_reload_snaps_to_boundaries();
+	test_autoread_reload_of_an_emptied_file();
 
 	SUMMARY();
 }

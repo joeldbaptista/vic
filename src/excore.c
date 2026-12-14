@@ -27,10 +27,9 @@ setops(struct editor *g, char *args, int flg_no)
 	 * args is the option string (e.g. "ts=4", "noignorecase", "number").
 	 * flg_no is 1 if the "no" prefix was already stripped from args.
 	 * Integer options (tabstop, cursorshape, cursorshape_insert,
-	 * cursorshapeex) require an "=" value and reject flg_no.  Boolean
-	 * options are set or cleared
-	 * in g->setops according to flg_no.  Unknown option names are reported
-	 * via status_line_bold.
+	 * cursorshapeex, autoreadinterval) require an "=" value and reject
+	 * flg_no.  Boolean options are set or cleared in g->setops according
+	 * to flg_no.  Unknown option names are reported via status_line_bold.
 	 */
 	char *eq;
 	int index;
@@ -85,6 +84,19 @@ setops(struct editor *g, char *args, int flg_no)
 		t = (int)strtoul(eq + 1, NULL, 10);
 		if (term_cursor_shape_set_ex(t) < 0)
 			goto bad;
+		return;
+	}
+	if (index & VI_AUTOREADINTERVAL) {
+		int t;
+		if (!eq || flg_no)
+			goto bad;
+		t = (int)strtoul(eq + 1, NULL, 10);
+		/* Tenths of a second: below 1 the editor would stat the file in a
+		 * tight loop, and 600 is a minute, past which the wait is better
+		 * expressed by leaving autoread off. */
+		if (t <= 0 || t > 600)
+			goto bad;
+		g->autoread_interval = t;
 		return;
 	}
 	if (eq)

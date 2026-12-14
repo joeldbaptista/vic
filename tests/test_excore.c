@@ -97,6 +97,79 @@ set(const char *opt, int flg_no)
 	setops(&g, buf, flg_no);
 }
 
+/* ---- autoreadinterval ---------------------------------------------------- */
+
+static void
+test_autoread_interval(void)
+{
+	init();
+	set("autoreadinterval=30", 0);
+	CHECK(g.autoread_interval == 30);
+	CHECK(status_calls == 0);
+
+	init();
+	set("ari=5", 0);
+	CHECK(g.autoread_interval == 5);
+	CHECK(status_calls == 0);
+
+	/* The accepted range is 1 to 600 tenths of a second, inclusive. */
+	init();
+	set("ari=1", 0);
+	CHECK(g.autoread_interval == 1);
+	init();
+	set("ari=600", 0);
+	CHECK(g.autoread_interval == 600);
+}
+
+static void
+test_autoread_interval_rejected(void)
+{
+	/* Zero would make the editor stat the file in a tight loop, and 601 is
+	 * past the one-minute ceiling.  Both are refused, and the old value
+	 * stands. */
+	init();
+	g.autoread_interval = 10;
+	set("ari=0", 0);
+	CHECK(g.autoread_interval == 10);
+	CHECK(status_calls == 1);
+
+	init();
+	g.autoread_interval = 10;
+	set("ari=601", 0);
+	CHECK(g.autoread_interval == 10);
+	CHECK(status_calls == 1);
+
+	/* An integer option needs a value, and takes no "no" prefix. */
+	init();
+	g.autoread_interval = 10;
+	set("ari", 0);
+	CHECK(g.autoread_interval == 10);
+	CHECK(status_calls == 1);
+
+	init();
+	g.autoread_interval = 10;
+	set("noari=5", 2);
+	CHECK(g.autoread_interval == 10);
+	CHECK(status_calls == 1);
+}
+
+static void
+test_autoread_boolean_takes_no_value(void)
+{
+	/* "ar" is the boolean; "ari" is the interval.  They are distinct
+	 * entries in OPTS_STR, so neither is a prefix match for the other. */
+	init();
+	set("ar=1", 0);
+	CHECK(g.setops == 0);
+	CHECK(status_calls == 1);
+
+	init();
+	g.setops = VI_AUTOREAD;
+	set("noar", 2);
+	CHECK(g.setops == 0);
+	CHECK(status_calls == 0);
+}
+
 /* ---- boolean options ----------------------------------------------------- */
 
 static void
@@ -161,6 +234,13 @@ test_boolean_options(void)
 	init();
 	set("uf", 0);
 	CHECK(g.setops == VI_UNDOFILE);
+
+	init();
+	set("autoread", 0);
+	CHECK(g.setops == VI_AUTOREAD);
+	init();
+	set("ar", 0);
+	CHECK(g.setops == VI_AUTOREAD);
 }
 
 static void
@@ -585,6 +665,10 @@ main(void)
 	test_tabstop();
 	test_tabstop_rejected();
 	test_tabstop_non_numeric();
+
+	test_autoread_interval();
+	test_autoread_interval_rejected();
+	test_autoread_boolean_takes_no_value();
 
 	test_cursor_shapes();
 	test_cursor_shape_rejected();

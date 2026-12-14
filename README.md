@@ -169,9 +169,21 @@ re-run once per match rather than acting on the line.
 | `cursorshape` | `cshp` | 1 | normal-mode cursor (DECSCUSR 0–6) |
 | `cursorshapeinsert` | `cshpi` | 5 | insert-mode cursor (DECSCUSR 0–6) |
 | `undofile` | `uf` | off | persist undo history to disk |
+| `autoread` | `ar` | off | re-read the file when it changes on disk |
+| `autoreadinterval` | `ari` | 10 | tenths of a second between those checks |
 
 Cursor shape values: `0` terminal default, `1` blinking block, `2` block,
 `3` blinking underline, `4` underline, `5` blinking pipe, `6` pipe.
+
+`autoread` watches the file the buffer came from and re-reads it when it
+changes, so a log being appended to can be followed. It applies only to a
+read-only buffer, so `-R`, `-p`, or a file that is not writable is a
+precondition. The check runs only while the editor is idle in Normal mode
+with an unmodified buffer and no half-typed command, so it never
+interrupts editing. The cursor and the top line keep their byte offsets,
+which for an appended-to file means the same lines. A re-read discards
+undo history and marks, as `:edit` does. Each check costs one `stat`;
+each actual change costs a full re-read of the file.
 
 `tabstop` is re-seeded from the file type every time a file is opened, so
 the default above applies only to file types that declare no width of their

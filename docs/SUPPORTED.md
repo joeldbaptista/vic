@@ -95,6 +95,9 @@ Last updated: 2026-10-22.
 - `number` (`nu`)
 - `relativenumber` (`rnu`)
 - `undofile` (`uf`) — persist undo history across sessions (see `docs/undofile.md`)
+- `autoread` (`ar`) — in a read-only buffer, re-read the file when it
+  changes on disk; `autoreadinterval` (`ari`) sets the interval between
+  checks, in tenths of a second
 
 ## Syntax highlighting
 

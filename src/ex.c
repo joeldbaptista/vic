@@ -902,7 +902,9 @@ colon_do_set(struct editor *g, const struct colon_state *cs)
 		                 "%snumber "
 		                 "%srelativenumber "
 		                 "%ssyntax "
+		                 "%sautoread "
 		                 "tabstop=%u "
+		                 "autoreadinterval=%u "
 		                 "cshp=%d cshpi=%d cshpe=%d",
 		                 IS_AUTOINDENT(g) ? "" : "no",
 		                 IS_EXPANDTAB(g) ? "" : "no",
@@ -912,7 +914,9 @@ colon_do_set(struct editor *g, const struct colon_state *cs)
 		                 IS_NUMBER(g) ? "" : "no",
 		                 IS_RELATIVENUMBER(g) ? "" : "no",
 		                 IS_SYNTAX(g) ? "" : "no",
-		                 g->tabstop, term_cursor_shape_get_configured(),
+		                 IS_AUTOREAD(g) ? "" : "no",
+		                 g->tabstop, g->autoread_interval,
+		                 term_cursor_shape_get_configured(),
 		                 term_cursor_shape_get_insert(),
 		                 term_cursor_shape_get_ex());
 		return;

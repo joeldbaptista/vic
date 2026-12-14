@@ -9,6 +9,11 @@
  * backspace, showmatch, and undo queuing.  string_insert and file_insert
  * are bulk variants.
  *
+ * The autoread_* trio watches the file the buffer came from: stamp
+ * records its identity at load time, changed reports whether the file
+ * on disk has moved away from that stamp, and reload re-reads it while
+ * keeping the cursor and the top of the screen where they were.
+ *
  * Positions are int byte offsets (see text.h).  The old slab code
  * returned a realloc "bias" from its insert functions; offsets never move,
  * so those functions now always return 0 and old call sites that add the
@@ -22,6 +27,28 @@
 #include "status.h"
 #include "text.h"
 #include "undo.h"
+
+/*
+ * The sub-second part of a stat(2) timestamp, where there is one.  It
+ * has two spellings: POSIX 2008 names the containing field st_mtim,
+ * while Darwin names it st_mtimespec.  Both platforms also define
+ * st_mtime as a macro over that same field, and define it only when the
+ * field is visible, so that macro is what decides here: probing
+ * __APPLE__ instead would break under a strict _POSIX_C_SOURCE, where
+ * Darwin exposes neither spelling.
+ *
+ * Where there is no sub-second part, timestamps compare at one-second
+ * granularity and st_size and st_ino carry the rest of the comparison.
+ */
+#if defined(st_mtime)
+#if defined(__APPLE__)
+#define STAT_MTIME_NSEC(sb) ((long)(sb).st_mtimespec.tv_nsec)
+#else
+#define STAT_MTIME_NSEC(sb) ((long)(sb).st_mtim.tv_nsec)
+#endif
+#else
+#define STAT_MTIME_NSEC(sb) 0L
+#endif
 
 int
 text_insert_bytes(struct editor *g, int p, const char *s, int n)
@@ -429,6 +456,107 @@ strip_terminal_escapes(struct editor *g)
 	g->pt = ptnew(s, (size_t)(w - s));
 }
 
+void
+autoread_stamp(struct editor *g, const char *fn)
+{
+	/*
+	 * == Record the on-disk identity of fn as the buffer's starting point ==
+	 *
+	 * Called from init_text_buffer for every path that fills the buffer, so
+	 * the stamp always describes the bytes the buffer currently holds.
+	 * autoread_changed() compares the file against this stamp.
+	 *
+	 * fn is NULL for a buffer with no file behind it (a bare `vic`, the
+	 * startup scratch buffer, or a document read from standard input).  That
+	 * clears the stamp, which turns autoread off for that buffer: there is
+	 * nothing to re-read.  An fn that cannot be stat'ed, or that is not a
+	 * regular file, clears it for the same reason.
+	 */
+	struct stat sb;
+
+	g->autoread_valid = 0;
+	if (fn == NULL)
+		return;
+	if (stat(fn, &sb) < 0 || !S_ISREG(sb.st_mode))
+		return;
+
+	g->autoread_size = sb.st_size;
+	g->autoread_ino = sb.st_ino;
+	g->autoread_mtime = sb.st_mtime;
+	g->autoread_mtime_nsec = STAT_MTIME_NSEC(sb);
+	g->autoread_valid = 1;
+}
+
+int
+autoread_changed(struct editor *g)
+{
+	/*
+	 * == True if the file has moved away from the stamp taken at load time ==
+	 *
+	 * Compares four fields: size, inode, and both halves of the
+	 * modification time.  The inode catches a file that was replaced rather
+	 * than rewritten, which is what log rotation does.
+	 *
+	 * - Returns 0 when there is no stamp, when the file has disappeared, or
+	 *   when it has stopped being a regular file.  A file that cannot be
+	 *   read right now is left alone rather than reloaded as empty; the next
+	 *   check sees it again once it is back.
+	 */
+	struct stat sb;
+
+	if (!g->autoread_valid || g->current_filename == NULL)
+		return 0;
+	if (stat(g->current_filename, &sb) < 0 || !S_ISREG(sb.st_mode))
+		return 0;
+
+	return sb.st_size != g->autoread_size ||
+	       sb.st_ino != g->autoread_ino ||
+	       sb.st_mtime != g->autoread_mtime ||
+	       STAT_MTIME_NSEC(sb) != g->autoread_mtime_nsec;
+}
+
+int
+autoread_reload(struct editor *g)
+{
+	/*
+	 * == Re-read the current file, keeping the cursor and the view put ==
+	 *
+	 * The reload goes through init_text_buffer, the same path :edit uses, so
+	 * it discards undo history and marks exactly as :edit does and takes a
+	 * fresh stamp on the way out.
+	 *
+	 * dot and screenbegin are byte offsets, and init_text_buffer resets both
+	 * to 0, so they are saved here and put back afterwards.  They are
+	 * clamped into the new buffer, which is what shrinks them when the file
+	 * got shorter.  Each is then snapped to a boundary its consumers
+	 * require: dot to the start of a codepoint, screenbegin to the start of
+	 * a line.  For a file that is only appended to, which is the case
+	 * autoread exists for, both offsets still denote the same lines they did
+	 * before; for a file rewritten above those offsets they do not, because
+	 * no byte offset survives that.
+	 *
+	 * - Returns what init_text_buffer returned: the byte count read, or <= 0
+	 *   for an empty or unreadable file.
+	 */
+	int dot = g->dot;
+	int screenbegin = g->screenbegin;
+	int size;
+	int last;
+
+	size = init_text_buffer(g, g->current_filename);
+
+	last = text_len(g) - 1;
+	if (last < 0)
+		last = 0;
+	if (dot > last)
+		dot = last;
+	if (screenbegin > last)
+		screenbegin = last;
+	g->dot = cp_start(g, dot);
+	g->screenbegin = begin_line(g, screenbegin);
+	return size;
+}
+
 int
 init_text_buffer(struct editor *g, char *fn)
 {
@@ -485,6 +613,7 @@ init_text_buffer(struct editor *g, char *fn)
 	for (i = 0; i < (int)ARRAY_SIZE(g->mark); i++)
 		g->mark[i] = -1;
 	undo_load(g, fn);
+	autoread_stamp(g, fn);
 	return rc;
 }
 
