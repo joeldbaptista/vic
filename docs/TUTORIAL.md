@@ -9,10 +9,11 @@ feature currently implemented.
 
 ```
 vic [options] file [file ...]
-vic -R file          # open read-only
-vic -c 'cmd' file    # run an ex command after opening
-vic -H               # print feature list
-vic -h               # print usage
+vic -R file                                    # open read-only
+vic -c 'cmd' file                              # run an ex command after opening
+vic -R -c 'set ar' -c 'set ari=5' file         # check every 0.5 s
+vic -H                                         # print feature list
+vic -h                                         # print usage
 ```
 
 Multiple files are edited in sequence. `:n` advances to the next file;
