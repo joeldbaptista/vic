@@ -34,14 +34,14 @@
  * the caches that make the lookups logarithmic.
  */
 struct piece {
-	struct piece *l, *r;   /* children */
-	unsigned pri;   /* treap priority */
-	int buf;        /* PT_ORIG or PT_ADD */
-	size_t off;     /* start in the buffer */
-	size_t len;     /* bytes in this piece */
-	size_t nl;      /* newlines in this piece */
-	size_t tlen;    /* bytes in this subtree */
-	size_t tnl;     /* newlines in this subtree */
+	struct piece *l, *r; /* children */
+	unsigned pri;        /* treap priority */
+	int buf;             /* PT_ORIG or PT_ADD */
+	size_t off;          /* start in the buffer */
+	size_t len;          /* bytes in this piece */
+	size_t nl;           /* newlines in this piece */
+	size_t tlen;         /* bytes in this subtree */
+	size_t tnl;          /* newlines in this subtree */
 };
 
 /*
@@ -50,13 +50,13 @@ struct piece {
  * clears the cache.  Treat every field as private to pt.c.
  */
 struct ptree {
-	char *orig;     /* original buffer */
+	char *orig; /* original buffer */
 	size_t olen;
-	char *add;      /* add buffer */
+	char *add; /* add buffer */
 	size_t alen, acap;
 	struct piece *root;
-	struct piece *cp;      /* piece of the last lookup */
-	size_t cpos;    /* text offset where cp starts */
+	struct piece *cp; /* piece of the last lookup */
+	size_t cpos;      /* text offset where cp starts */
 };
 
 /* which buffer a piece names */

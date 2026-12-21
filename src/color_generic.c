@@ -124,7 +124,7 @@ keyword_lookup(const char *s, int len, const char *const *kw, int ci)
 
 static int
 scan_block_comment(int state, const char *line, int len, int i, char *attrs,
-                    const char *close, int *out_state)
+                   const char *close, int *out_state)
 {
 	/*
 	 * == Scan forward through an open block comment ==
@@ -227,19 +227,19 @@ scan_number(const char *line, int len, int i, const struct num_spec *num)
 		if (num->hex && (nx == 'x' || nx == 'X')) {
 			i += 2;
 			while (i < len && (isxdigit((unsigned char)line[i]) ||
-			                    (num->underscore_sep && line[i] == '_')))
+			                   (num->underscore_sep && line[i] == '_')))
 				i++;
 			prefixed = 1;
 		} else if (num->octal && (nx == 'o' || nx == 'O')) {
 			i += 2;
 			while (i < len && ((line[i] >= '0' && line[i] <= '7') ||
-			                    (num->underscore_sep && line[i] == '_')))
+			                   (num->underscore_sep && line[i] == '_')))
 				i++;
 			prefixed = 1;
 		} else if (num->binary && (nx == 'b' || nx == 'B')) {
 			i += 2;
 			while (i < len && (line[i] == '0' || line[i] == '1' ||
-			                    (num->underscore_sep && line[i] == '_')))
+			                   (num->underscore_sep && line[i] == '_')))
 				i++;
 			prefixed = 1;
 		}
@@ -247,14 +247,14 @@ scan_number(const char *line, int len, int i, const struct num_spec *num)
 
 	if (!prefixed) {
 		while (i < len && (isdigit((unsigned char)line[i]) ||
-		                    (num->underscore_sep && line[i] == '_')))
+		                   (num->underscore_sep && line[i] == '_')))
 			i++;
 		if (i < len && line[i] == '.' &&
 		    (!num->dot_needs_digit ||
 		     (i + 1 < len && isdigit((unsigned char)line[i + 1])))) {
 			i++;
 			while (i < len && (isdigit((unsigned char)line[i]) ||
-			                    (num->underscore_sep && line[i] == '_')))
+			                   (num->underscore_sep && line[i] == '_')))
 				i++;
 		}
 		if (i < len && (line[i] == 'e' || line[i] == 'E')) {
@@ -340,8 +340,8 @@ find_triple_close(const char *line, int len, int j, char q, int escape)
 
 static int
 scan_string_simple(int spec_idx, const struct str_spec *ss,
-                    const struct lang_spec *spec, const char *line, int len,
-                    int color_from, int i, char *attrs, int *out_state)
+                   const struct lang_spec *spec, const char *line, int len,
+                   int color_from, int i, char *attrs, int *out_state)
 {
 	/*
 	 * == Scan the body of a simple (non-triple) string ==
@@ -393,8 +393,8 @@ scan_string_simple(int spec_idx, const struct str_spec *ss,
 
 static int
 scan_string_open(int spec_idx, const struct lang_spec *spec, const char *line,
-                  int len, int start, int quote_pos, char *attrs,
-                  int *out_state)
+                 int len, int start, int quote_pos, char *attrs,
+                 int *out_state)
 {
 	/*
 	 * == Open and scan a string first encountered mid-line ==
@@ -422,7 +422,7 @@ scan_string_open(int spec_idx, const struct lang_spec *spec, const char *line,
 	}
 
 	return scan_string_simple(spec_idx, ss, spec, line, len, start,
-	                           quote_pos + 1, attrs, out_state);
+	                          quote_pos + 1, attrs, out_state);
 }
 
 static int
@@ -482,8 +482,8 @@ raw_spec_index(const struct lang_spec *spec)
 
 static int
 scan_raw_string(const struct str_spec *ss, const struct lang_spec *spec,
-                 const char *line, int len, int color_from, int i, int hashes,
-                 char *attrs, int *out_state)
+                const char *line, int len, int color_from, int i, int hashes,
+                char *attrs, int *out_state)
 {
 	/*
 	 * == Scan the body of a raw string ==
@@ -555,7 +555,7 @@ scan_raw_ident(const struct lang_spec *spec, const char *line, int len, int i)
 
 static int
 try_open_string(const char *line, int len, int i, const struct lang_spec *spec,
-                 int *out_spec_idx, int *out_hashes)
+                int *out_spec_idx, int *out_hashes)
 {
 	/*
 	 * == Check whether a string opens at line[i] ==
@@ -634,7 +634,7 @@ try_open_string(const char *line, int len, int i, const struct lang_spec *spec,
 
 int
 colorize_generic(int state, const char *line, int len, char *attrs,
-                  const struct lang_spec *spec)
+                 const struct lang_spec *spec)
 {
 	/*
 	 * == Colorize one line per spec and return the new cross-line state ==
@@ -658,7 +658,7 @@ colorize_generic(int state, const char *line, int len, char *attrs,
 		int new_state;
 
 		i = scan_block_comment(state, line, len, 0, attrs,
-		                        spec->block_close, &new_state);
+		                       spec->block_close, &new_state);
 		if (new_state != CS_NORMAL)
 			return new_state;
 		goto normal;
@@ -673,7 +673,7 @@ colorize_generic(int state, const char *line, int len, char *attrs,
 		int new_state;
 
 		i = scan_raw_string(&spec->strings[raw_idx], spec, line, len, 0,
-		                     0, state - CS_RAW_BASE, attrs, &new_state);
+		                    0, state - CS_RAW_BASE, attrs, &new_state);
 		if (new_state != CS_NORMAL)
 			return new_state;
 		goto normal;
@@ -697,7 +697,7 @@ colorize_generic(int state, const char *line, int len, char *attrs,
 			int new_state;
 
 			i = scan_string_simple(idx, ss, spec, line, len, 0, 0,
-			                        attrs, &new_state);
+			                       attrs, &new_state);
 			if (new_state != CS_NORMAL)
 				return new_state;
 		}
@@ -715,7 +715,7 @@ normal:
 			return (spec->bol_continuation && len > 0 &&
 			        line[len - 1] == '\\')
 			           ? CS_BOL_CONT
-			           : CS_NORMAL;
+				   : CS_NORMAL;
 		}
 
 		if (spec->block_open && starts_with(line, len, i, spec->block_open)) {
@@ -725,8 +725,8 @@ normal:
 
 			fill_attrs(attrs, start, start + openlen, ATTR_COMMENT);
 			i = scan_block_comment(CS_BLOCK_CMT, line, len,
-			                        start + openlen, attrs,
-			                        spec->block_close, &new_state);
+			                       start + openlen, attrs,
+			                       spec->block_close, &new_state);
 			if (new_state != CS_NORMAL)
 				return new_state;
 			continue;
@@ -742,7 +742,7 @@ normal:
 
 		if (spec->decorator_char && c == (unsigned char)spec->decorator_char) {
 			int end = scan_sigil(line, len, i, attrs,
-			                      spec->decorator_bracket);
+			                     spec->decorator_bracket);
 
 			if (end > i) {
 				i = end;
@@ -786,19 +786,19 @@ normal:
 		}
 
 		quote_pos = try_open_string(line, len, i, spec, &spec_idx,
-		                             &hashes);
+		                            &hashes);
 		if (quote_pos >= 0) {
 			int new_state;
 
 			if (hashes >= 0)
 				i = scan_raw_string(&spec->strings[spec_idx],
-				                     spec, line, len, i,
-				                     quote_pos + 1, hashes,
-				                     attrs, &new_state);
+				                    spec, line, len, i,
+				                    quote_pos + 1, hashes,
+				                    attrs, &new_state);
 			else
 				i = scan_string_open(spec_idx, spec, line, len,
-				                      i, quote_pos, attrs,
-				                      &new_state);
+				                     i, quote_pos, attrs,
+				                     &new_state);
 			if (new_state != CS_NORMAL)
 				return new_state;
 			operand = 1;
@@ -838,7 +838,7 @@ normal:
 				i++;
 			if ((!spec->keywords_bol || (kw_ok && is_bol(line, start))) &&
 			    keyword_lookup(line + start, i - start, spec->keywords,
-			                    spec->keywords_ci)) {
+			                   spec->keywords_ci)) {
 				fill_attrs(attrs, start, i, ATTR_KEYWORD);
 				operand = 0;
 			} else {

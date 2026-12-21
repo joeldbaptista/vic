@@ -72,8 +72,7 @@ static const struct lang_spec py_spec = {
     .keywords = py_keywords,
     .line_comment = "#",
     .strings = py_strings,
-    .num = {.hex = 1, .octal = 1, .binary = 1, .underscore_sep = 1,
-            .complex_suffix = 1},
+    .num = {.hex = 1, .octal = 1, .binary = 1, .underscore_sep = 1, .complex_suffix = 1},
     .decorator_char = '@',
 };
 

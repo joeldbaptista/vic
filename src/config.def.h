@@ -29,7 +29,7 @@
  *
  * BUG: if CFG_COLORESCAPE == 1, syntax colouring for C et al does not work.
  */
-#define CFG_COLORESCAPE 0    
+#define CFG_COLORESCAPE 0
 
 /* ts — width of a tab stop, in columns (1-32). */
 #define CFG_TABSTOP 8

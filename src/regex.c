@@ -82,15 +82,15 @@ struct rstate_mark {
 
 /* matching state for one regexec() call */
 struct rstate {
-	char *s;   /* the current position in the string */
-	char *o;   /* the beginning of the string */
-	int pc;    /* program counter */
-	int flg;   /* flags passed to regcomp() and regexec() */
-	int subcnt; /* number of groups to return */
-	struct rstate_mark *mark;    /* mark updates */
-	int mark_pos, mark_len;      /* used/capacity of mark[] */
-	struct rstate_saved *saved;  /* saved backtracking states */
-	int saved_pos, saved_len;    /* used/capacity of saved[] */
+	char *s;                    /* the current position in the string */
+	char *o;                    /* the beginning of the string */
+	int pc;                     /* program counter */
+	int flg;                    /* flags passed to regcomp() and regexec() */
+	int subcnt;                 /* number of groups to return */
+	struct rstate_mark *mark;   /* mark updates */
+	int mark_pos, mark_len;     /* used/capacity of mark[] */
+	struct rstate_saved *saved; /* saved backtracking states */
+	int saved_pos, saved_len;   /* used/capacity of saved[] */
 	/* before heap allocations, these buffers are used */
 	struct rstate_saved _saved[128];
 	struct rstate_mark _mark[128];

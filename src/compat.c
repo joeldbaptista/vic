@@ -13,7 +13,7 @@
  */
 #include "vic.h"
 
-#define VERSION_STR	"version: vic 2.0"
+#define VERSION_STR "version: vic 2.0"
 
 __attribute__((noreturn)) void
 die(const char *msg)
@@ -42,9 +42,8 @@ show_usage(void)
 	                "[-c CMD] "
 	                "[-R] "
 	                "[-p] "
-	                "[-H] [FILE|-]...\n"
-			 VERSION_STR
-			"\n");
+	                "[-H] [FILE|-]...\n" VERSION_STR
+	                "\n");
 }
 
 void *

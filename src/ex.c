@@ -823,8 +823,8 @@ colon_do_read(struct editor *g, const struct colon_state *cs)
 
 	if (cs->args[0] == '!' || cs->useforce) {
 		const char *shell_cmd = cs->args[0] == '!'
-		    ? skip_whitespace(cs->args + 1)
-		    : cs->args;
+		                            ? skip_whitespace(cs->args + 1)
+		                            : cs->args;
 		colon_do_read_cmd(g, cs->e, cs->got, shell_cmd);
 		return;
 	}
@@ -1475,7 +1475,7 @@ colon_do_filter(struct editor *g, int q, int r, const char *cmd)
 			status_line_bold(g, "!%s: exit %d", cmd,
 			                 (status >= 0 && WIFEXITED(status))
 			                     ? WEXITSTATUS(status)
-			                     : -1);
+					     : -1);
 		free(emsg);
 		return;
 	}

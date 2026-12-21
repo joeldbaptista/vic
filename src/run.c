@@ -85,11 +85,11 @@ run_trimsel(struct editor *g, int argc, char *argv[],
 
 	/* Use exact visual marks when available. */
 	start = g->mark[MARK_LT] >= 0 ? g->mark[MARK_LT] : rs;
-	end   = g->mark[MARK_GT] >= 0 ? g->mark[MARK_GT] : re;
+	end = g->mark[MARK_GT] >= 0 ? g->mark[MARK_GT] : re;
 	if (start > end) {
 		int tmp = start;
 		start = end;
-		end   = tmp;
+		end = tmp;
 	}
 
 	if (mode == 0 || mode == 1) {
@@ -122,9 +122,11 @@ run_trimsel(struct editor *g, int argc, char *argv[],
 
 	{
 		int sel_start = g->mark[MARK_LT] >= 0 ? g->mark[MARK_LT] : rs;
-		int sel_end   = g->mark[MARK_GT] >= 0 ? g->mark[MARK_GT] : re;
+		int sel_end = g->mark[MARK_GT] >= 0 ? g->mark[MARK_GT] : re;
 		if (sel_start > sel_end) {
-			int tmp = sel_start; sel_start = sel_end; sel_end = tmp;
+			int tmp = sel_start;
+			sel_start = sel_end;
+			sel_end = tmp;
 		}
 		if (start > sel_start || end < sel_end) {
 			int new_len = (int)(end - start + 1);
