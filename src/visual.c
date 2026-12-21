@@ -104,7 +104,7 @@ visual_block_insert_replay(struct editor *g)
 		int p = move_to_col(g, rows[i], col);
 		if (get_column(g, p) == col) {
 			int bias = string_insert(g, p, insert_text,
-			                               ALLOW_UNDO_CHAIN);
+			                         ALLOW_UNDO_CHAIN);
 			if (bias) {
 				int j;
 				for (j = 0; j < i; j++)
@@ -238,10 +238,10 @@ block_visual_cols(struct editor *g, int *col_left, int *col_right,
 	int ca = get_column(g, a);
 	int cb = get_column(g, b);
 
-	*col_left  = ca < cb ? ca : cb;
+	*col_left = ca < cb ? ca : cb;
 	*col_right = ca < cb ? cb : ca;
-	*row_top   = begin_line(g, a < b ? a : b);
-	*row_bot   = begin_line(g, a < b ? b : a);
+	*row_top = begin_line(g, a < b ? a : b);
+	*row_bot = begin_line(g, a < b ? b : a);
 }
 
 struct block_range *
@@ -524,7 +524,7 @@ char_op_put(struct char_op_ctx *ctx)
 	struct editor *g = ctx->g;
 
 	g->dot = yank_delete_current(g, ctx->start, ctx->stop, ctx->buftype, 1,
-	                              ALLOW_UNDO);
+	                             ALLOW_UNDO);
 	g->dot += string_insert(g, g->dot, ctx->put_copy, ALLOW_UNDO_CHAIN);
 	free(ctx->put_copy);
 	reset_ydreg(g);
@@ -595,7 +595,7 @@ char_op_delete(struct char_op_ctx *ctx)
 	struct editor *g = ctx->g;
 
 	g->dot = yank_delete_current(g, ctx->start, ctx->stop, ctx->buftype, 1,
-	                              ALLOW_UNDO);
+	                             ALLOW_UNDO);
 	if (ctx->op == 'c')
 		edit_run_start_insert_cmd(g);
 	else if (ctx->buftype == WHOLE)

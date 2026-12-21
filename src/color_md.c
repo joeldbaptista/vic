@@ -12,6 +12,12 @@
  *   MD_NORMAL     - ordinary text
  *   MD_CODE_BLOCK - inside a fenced code block (``` or ~~~)
  *   MD_HTML_CMT   - inside an HTML comment (<!-- ... -->)
+ *   MD_BOLD_STAR  - inside **...** that spans lines
+ *   MD_BOLD_UNDER - inside __...__ that spans lines
+ *
+ * Bold spanning lines ends at its closing marker or at a blank line, as
+ * emphasis cannot cross a paragraph break; this also keeps a stray '**'
+ * from coloring the rest of the file.
  */
 #include "color.h"
 #include <string.h>
@@ -20,6 +26,8 @@ enum {
 	MD_NORMAL = 0,
 	MD_CODE_BLOCK = 1,
 	MD_HTML_CMT = 2,
+	MD_BOLD_STAR = 3,
+	MD_BOLD_UNDER = 4,
 };
 
 static void
@@ -46,6 +54,35 @@ is_fence(const char *line, int len)
 }
 
 static int
+is_blank(const char *line, int len)
+{
+	/*
+	 * == True if the line holds only spaces and tabs ==
+	 */
+	int i;
+
+	for (i = 0; i < len; i++)
+		if (line[i] != ' ' && line[i] != '\t')
+			return 0;
+	return 1;
+}
+
+static int
+bold_end(const char *line, int len, int i, char c)
+{
+	/*
+	 * == Find the closing cc marker at or after byte i ==
+	 *
+	 * Returns the byte offset just past the marker, or -1 if the line
+	 * has none.
+	 */
+	for (; i + 1 < len; i++)
+		if (line[i] == c && line[i + 1] == c)
+			return i + 2;
+	return -1;
+}
+
+static int
 md_colorize(int state, const char *line, int len, char *attrs)
 {
 	/*
@@ -59,9 +96,10 @@ md_colorize(int state, const char *line, int len, char *attrs)
 	 *   *bold*, _italic_, `code spans`       — ATTR_KEYWORD or ATTR_STRING
 	 *   [links](url)                         — ATTR_PREPROC for the URL
 	 *
-	 * Cross-line state is a non-zero value while inside a fenced code block.
+	 * Cross-line state is non-zero inside a fenced code block, an HTML
+	 * comment, or a bold span left open at the end of the line.
 	 */
-	int i;
+	int i, end;
 
 #define SET(from, to, a)                                      \
 	do {                                                  \
@@ -91,6 +129,22 @@ md_colorize(int state, const char *line, int len, char *attrs)
 		}
 		SET(0, len, ATTR_COMMENT);
 		return MD_HTML_CMT;
+	}
+
+	/* Bold continuation: up to the closing marker, or a blank line. */
+	if (state == MD_BOLD_STAR || state == MD_BOLD_UNDER) {
+		char c = state == MD_BOLD_STAR ? '*' : '_';
+
+		if (is_blank(line, len))
+			return MD_NORMAL;
+		end = bold_end(line, len, 0, c);
+		if (end < 0) {
+			SET(0, len, ATTR_KEYWORD);
+			return state;
+		}
+		SET(0, end, ATTR_KEYWORD);
+		i = end;
+		goto inline_scan;
 	}
 
 	/* Opening fence. */
@@ -171,14 +225,13 @@ inline_scan:
 		/* Bold **...** or __...__ */
 		if ((c == '*' || c == '_') && i + 1 < len &&
 		    line[i + 1] == (char)c) {
-			int start = i;
-			i += 2;
-			while (i + 1 < len &&
-			       !(line[i] == (char)c && line[i + 1] == (char)c))
-				i++;
-			if (i + 1 < len)
-				i += 2;
-			SET(start, i, ATTR_KEYWORD);
+			end = bold_end(line, len, i + 2, (char)c);
+			if (end < 0) {
+				SET(i, len, ATTR_KEYWORD);
+				return c == '*' ? MD_BOLD_STAR : MD_BOLD_UNDER;
+			}
+			SET(i, end, ATTR_KEYWORD);
+			i = end;
 			continue;
 		}
 

@@ -371,8 +371,7 @@ yaml_colorize(int state, const char *line, int len, char *attrs)
 		return YAML_NORMAL;
 	}
 
-	if (ind == 0 && len >= 3 && (memcmp(line, "---", 3) == 0 ||
-	                              memcmp(line, "...", 3) == 0) &&
+	if (ind == 0 && len >= 3 && (memcmp(line, "---", 3) == 0 || memcmp(line, "...", 3) == 0) &&
 	    (len == 3 || blank(line[3]))) {
 		fill_attrs(attrs, 0, 3, ATTR_PREPROC);
 		for (i = 3; i < len && blank(line[i]); i++)
@@ -400,4 +399,4 @@ static const char *const yaml_extensions[] = {".yaml", ".yml", NULL};
  * is displayed.  Two keeps that consistent with the surrounding text.
  */
 const struct colorizer colorizer_yaml = {"yaml", yaml_extensions, NULL,
-                                          yaml_colorize, 2};
+                                         yaml_colorize, 2};

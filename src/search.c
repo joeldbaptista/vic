@@ -165,7 +165,7 @@ char_search(struct editor *g, int p, const char *pat,
 				do {
 					result = cur + m.rm_so;
 					cur = result +
-					    (m.rm_eo > m.rm_so ? m.rm_eo - m.rm_so : 1);
+					      (m.rm_eo > m.rm_so ? m.rm_eo - m.rm_so : 1);
 				} while (cur < seg_end &&
 				         regexec(&preg, buf + (cur - line), 1, &m,
 				                 REG_NOTBOL) == 0);

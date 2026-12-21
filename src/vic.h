@@ -141,36 +141,36 @@ enum {
 #define IS_SYNTAX(g) ((g)->setops & VI_SYNTAX)
 #define IS_AUTOREAD(g) ((g)->setops & VI_AUTOREAD)
 
-#define OPTS_STR           \
-	"ai\0"             \
-	"autoindent\0"     \
-	"et\0"             \
-	"expandtab\0"      \
-	"fl\0"             \
-	"flash\0"          \
-	"ic\0"             \
-	"ignorecase\0"     \
-	"sm\0"             \
-	"showmatch\0"      \
-	"ts\0"             \
-	"tabstop\0"        \
-	"cshp\0"           \
-	"cursorshape\0"    \
-	"nu\0"             \
-	"number\0"         \
-	"rnu\0"            \
-	"relativenumber\0" \
-	"uf\0"             \
-	"undofile\0"       \
-	"cshpi\0"          \
+#define OPTS_STR              \
+	"ai\0"                \
+	"autoindent\0"        \
+	"et\0"                \
+	"expandtab\0"         \
+	"fl\0"                \
+	"flash\0"             \
+	"ic\0"                \
+	"ignorecase\0"        \
+	"sm\0"                \
+	"showmatch\0"         \
+	"ts\0"                \
+	"tabstop\0"           \
+	"cshp\0"              \
+	"cursorshape\0"       \
+	"nu\0"                \
+	"number\0"            \
+	"rnu\0"               \
+	"relativenumber\0"    \
+	"uf\0"                \
+	"undofile\0"          \
+	"cshpi\0"             \
 	"cursorshapeinsert\0" \
-	"syn\0"            \
-	"syntax\0"         \
-	"cshpe\0"          \
-	"cursorshapeex\0"   \
-	"ar\0"              \
-	"autoread\0"        \
-	"ari\0"             \
+	"syn\0"               \
+	"syntax\0"            \
+	"cshpe\0"             \
+	"cursorshapeex\0"     \
+	"ar\0"                \
+	"autoread\0"          \
+	"ari\0"               \
 	"autoreadinterval\0"
 
 #define SET_READONLY_FILE(flags) ((flags) |= 0x01)
@@ -246,8 +246,8 @@ struct editor {
 	int rstart;                  /* start of text in Replace mode, or -1 */
 
 	/* --- Visual mode --- */
-	int visual_mode; /* 0=off  1=charwise  2=linewise  3=block */
-	int visual_anchor; /* byte offset, or -1 when not in visual mode */
+	int visual_mode;     /* 0=off  1=charwise  2=linewise  3=block */
+	int visual_anchor;   /* byte offset, or -1 when not in visual mode */
 	int vis_ai_pending;  /* 0=none; 'a'/'i'=collecting text-object anchor */
 	int vis_reg_pending; /* 0=none; 1=saw '"', waiting for register char  */
 
@@ -261,7 +261,7 @@ struct editor {
 	/* --- Settings (:set options) --- */
 	int setops;
 	int readonly_mode;
-	int pager_mode; /* -p: strip terminal escapes from the document */
+	int pager_mode;   /* -p: strip terminal escapes from the document */
 	int color_escape; /* :run color-escape — render SGR escapes as colour */
 	int tabstop;
 	int cshp; /* cursor shape */
@@ -276,10 +276,10 @@ struct editor {
 
 	/* --- Screen & display --- */
 	unsigned rows, columns;
-	int crow, ccol;    /* cursor row/column on screen */
-	int offset;        /* columns scrolled left */
-	int screenbegin;   /* offset of the first line on screen */
-	char *screen;      /* virtual screen buffer */
+	int crow, ccol;  /* cursor row/column on screen */
+	int offset;      /* columns scrolled left */
+	int screenbegin; /* offset of the first line on screen */
+	char *screen;    /* virtual screen buffer */
 	int screensize;
 	int screen_line_size;
 	int have_status_msg; /* must be int — do not shrink */
@@ -345,7 +345,7 @@ struct editor {
 		char undo_text[1];
 	} *undo_stack_tail;
 	struct undo_object *redo_stack_tail;
-	int undo_queue_spos;   /* start offset of queued operation, or -1 */
+	int undo_queue_spos; /* start offset of queued operation, or -1 */
 	int undo_q;
 	char undo_queue[UNDO_QUEUE_MAX];
 
@@ -358,7 +358,7 @@ struct editor {
 	sigjmp_buf restart; /* int_handler() longjmps here */
 
 	/* --- Scratch (promoted from file-scope statics) --- */
-	int dot_line;     /* offset of the line saved for U, or -1 */
+	int dot_line; /* offset of the line saved for U, or -1 */
 	int scr_old_offset;
 	int status_tot;
 

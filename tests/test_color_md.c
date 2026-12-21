@@ -5,6 +5,8 @@
  *   0  MD_NORMAL
  *   1  MD_CODE_BLOCK  (inside a fenced code block)
  *   2  MD_HTML_CMT    (inside an HTML comment)
+ *   3  MD_BOLD_STAR   (inside **...** spanning lines)
+ *   4  MD_BOLD_UNDER  (inside __...__ spanning lines)
  *
  * ATTR mapping used by the colorizer (see color_md.c header):
  *   ATTR_KEYWORD  — headings, bold, horizontal rules
@@ -124,6 +126,32 @@ test_bold(void)
 }
 
 static void
+test_bold_multiline(void)
+{
+	int st;
+
+	/* open: rest of line bold, state → MD_BOLD_STAR = 3 */
+	st = CHECK_COLOR(MD, 0, "a **bo", "..KKKK");
+	CHECK(st == 3);
+	/* middle line: all bold, even a heading-like line */
+	st = CHECK_COLOR(MD, 3, "# mid", "KKKKK");
+	CHECK(st == 3);
+	/* close, then normal scanning resumes */
+	st = CHECK_COLOR(MD, 3, "ld** `c`", "KKKK.SSS");
+	CHECK(st == 0);
+	/* blank line ends an unclosed span */
+	st = CHECK_COLOR(MD, 3, "", "");
+	CHECK(st == 0);
+	st = CHECK_COLOR(MD, 3, "  ", "..");
+	CHECK(st == 0);
+	/* underscore variant does not close on ** */
+	st = CHECK_COLOR(MD, 0, "__x", "KKK");
+	CHECK(st == 4);
+	st = CHECK_COLOR(MD, 4, "y**z__", "KKKKKK");
+	CHECK(st == 0);
+}
+
+static void
 test_italic(void)
 {
 	int st;
@@ -179,6 +207,7 @@ main(void)
 	test_fenced_code();
 	test_inline_code();
 	test_bold();
+	test_bold_multiline();
 	test_italic();
 	test_links();
 	test_html_comment();
