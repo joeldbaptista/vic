@@ -17,9 +17,9 @@
  *   MD_CODE_SPAN  - inside `...` that spans lines; MD_CODE_SPAN + n is a
  *                   span opened by n + 1 backticks, so this must be last
  *
- * Bold and code spans end at their closing marker or at a blank line, as
- * they cannot cross a paragraph break; this also keeps a stray '**' or
- * '`' from coloring the rest of the file.
+ * Bold and code spans end at their closing marker, a blank line or a
+ * fence, as they cannot cross a paragraph break; this also keeps a stray
+ * '**' or '`' from coloring the rest of the file.
  */
 #include "color.h"
 #include <string.h>
@@ -168,8 +168,9 @@ md_colorize(int state, const char *line, int len, char *attrs)
 		return MD_HTML_CMT;
 	}
 
-	/* Bold continuation: up to the closing marker, or a blank line. */
-	if (state == MD_BOLD_STAR || state == MD_BOLD_UNDER) {
+	/* Bold continuation: up to the closing marker, blank line or fence. */
+	if ((state == MD_BOLD_STAR || state == MD_BOLD_UNDER) &&
+	    !is_fence(line, len)) {
 		char c = state == MD_BOLD_STAR ? '*' : '_';
 
 		if (is_blank(line, len))
@@ -184,7 +185,7 @@ md_colorize(int state, const char *line, int len, char *attrs)
 		goto inline_scan;
 	}
 
-	/* Code span continuation: as for bold, but a fence also ends it. */
+	/* Code span continuation: as for bold. */
 	if (state >= MD_CODE_SPAN && !is_fence(line, len)) {
 		if (is_blank(line, len))
 			return MD_NORMAL;

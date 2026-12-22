@@ -185,6 +185,11 @@ test_bold_multiline(void)
 	CHECK(st == 0);
 	st = CHECK_COLOR(MD, 3, "  ", "..");
 	CHECK(st == 0);
+	/* a fence ends an unclosed span and opens a code block */
+	st = CHECK_COLOR(MD, 3, "```c", "SSSS");
+	CHECK(st == 1);
+	st = CHECK_COLOR(MD, 4, "~~~", "SSS");
+	CHECK(st == 1);
 	/* underscore variant does not close on ** */
 	st = CHECK_COLOR(MD, 0, "__x", "KKK");
 	CHECK(st == 4);
