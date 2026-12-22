@@ -14,10 +14,12 @@
  *   MD_HTML_CMT   - inside an HTML comment (<!-- ... -->)
  *   MD_BOLD_STAR  - inside **...** that spans lines
  *   MD_BOLD_UNDER - inside __...__ that spans lines
+ *   MD_CODE_SPAN  - inside `...` that spans lines; MD_CODE_SPAN + n is a
+ *                   span opened by n + 1 backticks, so this must be last
  *
- * Bold spanning lines ends at its closing marker or at a blank line, as
- * emphasis cannot cross a paragraph break; this also keeps a stray '**'
- * from coloring the rest of the file.
+ * Bold and code spans end at their closing marker, a blank line or a
+ * fence, as they cannot cross a paragraph break; this also keeps a stray
+ * '**' or '`' from coloring the rest of the file.
  */
 #include "color.h"
 #include <string.h>
@@ -28,6 +30,7 @@ enum {
 	MD_HTML_CMT = 2,
 	MD_BOLD_STAR = 3,
 	MD_BOLD_UNDER = 4,
+	MD_CODE_SPAN = 5,
 };
 
 static void
@@ -83,6 +86,40 @@ bold_end(const char *line, int len, int i, char c)
 }
 
 static int
+tick_run(const char *line, int len, int i)
+{
+	/*
+	 * == Count the consecutive backticks starting at byte i ==
+	 */
+	int n = 0;
+
+	while (i + n < len && line[i + n] == '`')
+		n++;
+	return n;
+}
+
+static int
+code_end(const char *line, int len, int i, int n)
+{
+	/*
+	 * == Find the closing run of exactly n backticks at or after byte i ==
+	 *
+	 * Longer and shorter runs are span content, as in `` a`b ``.
+	 * Returns the byte offset just past the run, or -1 if the line has
+	 * none.
+	 */
+	int run;
+
+	while (i < len) {
+		run = tick_run(line, len, i);
+		if (run == n)
+			return i + n;
+		i += run ? run : 1;
+	}
+	return -1;
+}
+
+static int
 md_colorize(int state, const char *line, int len, char *attrs)
 {
 	/*
@@ -97,9 +134,9 @@ md_colorize(int state, const char *line, int len, char *attrs)
 	 *   [links](url)                         — ATTR_PREPROC for the URL
 	 *
 	 * Cross-line state is non-zero inside a fenced code block, an HTML
-	 * comment, or a bold span left open at the end of the line.
+	 * comment, or a bold or code span left open at the end of the line.
 	 */
-	int i, end;
+	int i, end, n;
 
 #define SET(from, to, a)                                      \
 	do {                                                  \
@@ -131,8 +168,9 @@ md_colorize(int state, const char *line, int len, char *attrs)
 		return MD_HTML_CMT;
 	}
 
-	/* Bold continuation: up to the closing marker, or a blank line. */
-	if (state == MD_BOLD_STAR || state == MD_BOLD_UNDER) {
+	/* Bold continuation: up to the closing marker, blank line or fence. */
+	if ((state == MD_BOLD_STAR || state == MD_BOLD_UNDER) &&
+	    !is_fence(line, len)) {
 		char c = state == MD_BOLD_STAR ? '*' : '_';
 
 		if (is_blank(line, len))
@@ -143,6 +181,20 @@ md_colorize(int state, const char *line, int len, char *attrs)
 			return state;
 		}
 		SET(0, end, ATTR_KEYWORD);
+		i = end;
+		goto inline_scan;
+	}
+
+	/* Code span continuation: as for bold. */
+	if (state >= MD_CODE_SPAN && !is_fence(line, len)) {
+		if (is_blank(line, len))
+			return MD_NORMAL;
+		end = code_end(line, len, 0, state - MD_CODE_SPAN + 1);
+		if (end < 0) {
+			SET(0, len, ATTR_STRING);
+			return state;
+		}
+		SET(0, end, ATTR_STRING);
 		i = end;
 		goto inline_scan;
 	}
@@ -211,14 +263,16 @@ inline_scan:
 			return MD_HTML_CMT;
 		}
 
-		/* Inline code: `...` (greedy to matching backtick). */
+		/* Inline code: `...`, closed by a run of as many backticks. */
 		if (c == '`') {
-			int start = i++;
-			while (i < len && line[i] != '`')
-				i++;
-			if (i < len)
-				i++;
-			SET(start, i, ATTR_STRING);
+			n = tick_run(line, len, i);
+			end = code_end(line, len, i + n, n);
+			if (end < 0) {
+				SET(i, len, ATTR_STRING);
+				return MD_CODE_SPAN + n - 1;
+			}
+			SET(i, end, ATTR_STRING);
+			i = end;
 			continue;
 		}
 

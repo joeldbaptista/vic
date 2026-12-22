@@ -7,6 +7,7 @@
  *   2  MD_HTML_CMT    (inside an HTML comment)
  *   3  MD_BOLD_STAR   (inside **...** spanning lines)
  *   4  MD_BOLD_UNDER  (inside __...__ spanning lines)
+ *   5  MD_CODE_SPAN   (inside `...` spanning lines; 6 for ``...``, etc.)
  *
  * ATTR mapping used by the colorizer (see color_md.c header):
  *   ATTR_KEYWORD  — headings, bold, horizontal rules
@@ -112,6 +113,46 @@ test_inline_code(void)
 	CHECK(st == 0);
 }
 
+static void
+test_inline_code_multiline(void)
+{
+	int st;
+
+	/* open: rest of line is code, state → MD_CODE_SPAN = 5 */
+	st = CHECK_COLOR(MD, 0, "a `co", "..SSS");
+	CHECK(st == 5);
+	/* middle line: all code, even bold markers */
+	st = CHECK_COLOR(MD, 5, "# **m", "SSSSS");
+	CHECK(st == 5);
+	/* close, then normal scanning resumes */
+	st = CHECK_COLOR(MD, 5, "de` **b**", "SSS.KKKKK");
+	CHECK(st == 0);
+	/* blank line ends an unclosed span */
+	st = CHECK_COLOR(MD, 5, "", "");
+	CHECK(st == 0);
+	st = CHECK_COLOR(MD, 5, "  ", "..");
+	CHECK(st == 0);
+	/* a fence ends an unclosed span and opens a code block */
+	st = CHECK_COLOR(MD, 5, "```c", "SSSS");
+	CHECK(st == 1);
+}
+
+static void
+test_inline_code_runs(void)
+{
+	int st;
+
+	/* a span closes only on a run of the same length */
+	st = CHECK_COLOR(MD, 0, "``a`b`` c", "SSSSSSS..");
+	CHECK(st == 0);
+	st = CHECK_COLOR(MD, 0, "`a``b` c", "SSSSSS..");
+	CHECK(st == 0);
+	st = CHECK_COLOR(MD, 0, "``a`", "SSSS");
+	CHECK(st == 6);
+	st = CHECK_COLOR(MD, 6, "b` c`` d", "SSSSSS..");
+	CHECK(st == 0);
+}
+
 /* ---- bold and italic ---------------------------------------------------- */
 
 static void
@@ -144,6 +185,11 @@ test_bold_multiline(void)
 	CHECK(st == 0);
 	st = CHECK_COLOR(MD, 3, "  ", "..");
 	CHECK(st == 0);
+	/* a fence ends an unclosed span and opens a code block */
+	st = CHECK_COLOR(MD, 3, "```c", "SSSS");
+	CHECK(st == 1);
+	st = CHECK_COLOR(MD, 4, "~~~", "SSS");
+	CHECK(st == 1);
 	/* underscore variant does not close on ** */
 	st = CHECK_COLOR(MD, 0, "__x", "KKK");
 	CHECK(st == 4);
@@ -206,6 +252,8 @@ main(void)
 	test_horiz_rule();
 	test_fenced_code();
 	test_inline_code();
+	test_inline_code_multiline();
+	test_inline_code_runs();
 	test_bold();
 	test_bold_multiline();
 	test_italic();
