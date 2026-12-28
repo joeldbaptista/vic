@@ -70,3 +70,9 @@ At 1,826 lines it is the largest file. Most of its ~25 built-ins (`sort`,
   logs) display sensibly.
 - [ ] No swap or recovery file: a crash loses unsaved work. Consider a
   periodic dump to `$XDG_CACHE_HOME/vic/`.
+
+## 5. Improvements
+
+- [ ] `vic` must be able to display different types of documents
+  differently. For `.md` files, `**hello**` should not display the star
+  symbols. 
