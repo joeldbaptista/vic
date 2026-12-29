@@ -25,6 +25,7 @@
  */
 #include "buffer.h"
 #include "ex.h"
+#include "operator.h"
 #include "pt.h"
 #include "screen.h"
 #include "testutil.h"
@@ -213,6 +214,17 @@ term_cursor_shape_set_insert(int shape)
 
 /* ---- fixture ------------------------------------------------------------- */
 
+/* The yank file is named after the process, so every run of the test
+ * would otherwise leave a new one behind. */
+static void
+drop_yank_file(void)
+{
+	char path[64];
+
+	yank_file_path(&g, path, sizeof(path));
+	unlink(path);
+}
+
 static void
 init(const char *content)
 {
@@ -261,12 +273,7 @@ init(const char *content)
 	optind = 0;
 	/* The yank mirror file would otherwise carry a register between
 	 * tests. */
-	{
-		char path[64];
-
-		snprintf(path, sizeof(path), "/tmp/vic-%ld.dat", (long)g.session_epoch);
-		unlink(path);
-	}
+	drop_yank_file();
 }
 
 static const char *
@@ -1270,5 +1277,6 @@ main(void)
 	test_dot_is_clamped_after_every_command();
 	test_commands_survive_a_minimal_buffer();
 
+	drop_yank_file();
 	SUMMARY();
 }

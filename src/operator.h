@@ -3,6 +3,7 @@
 
 #include "vic.h"
 
+void yank_file_path(const struct editor *g, char *buf, size_t size);
 void yank_sync_in(struct editor *g);
 void yank_sync_out(struct editor *g);
 void shared_yank_in(struct editor *g);
