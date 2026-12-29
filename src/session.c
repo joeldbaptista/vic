@@ -233,9 +233,9 @@ init_globals(struct editor *g)
 	 * == Zero-initialise g and set compile-time defaults ==
 	 *
 	 * Called once before any file is loaded.  Records the session epoch
-	 * (used for the yank temp file name), seeds tabstop, setops and
-	 * color_escape from config.h, and allocates the initial
-	 * last_search_pattern buffer.
+	 * (used for the yank temp file name), seeds tabstop, setops,
+	 * color_escape and highlight_line from config.h, and allocates the
+	 * initial last_search_pattern buffer.
 	 */
 	int i;
 
@@ -254,6 +254,7 @@ init_globals(struct editor *g)
 	            (CFG_AUTOREAD ? VI_AUTOREAD : 0);
 	g->autoread_interval = CFG_AUTOREADINTERVAL;
 	g->color_escape = CFG_COLORESCAPE ? 1 : 0;
+	g->highlight_line = CFG_HIGHLIGHT ? 1 : 0;
 	g->newindent = -1;
 	g->line_count_cache_stamp = INT_MIN;
 	g->refresh_last_modified_count = INT_MIN;

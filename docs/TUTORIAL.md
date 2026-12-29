@@ -295,6 +295,7 @@ of the last selection and can be used as ex addresses.
 
 | Command    | Action                        |
 |------------|-------------------------------|
+| `:hi`      | toggle the highlight of the current line |
 | `:ma x`    | set mark `x` (same as `mx`)   |
 | `:fi name` | rename current file           |
 | `:f`       | reprint file info on status bar |

@@ -301,6 +301,7 @@ struct editor {
 
 	/* --- Highlight --- */
 	char *highlight_pattern; /* pattern set by :run highlight; NULL = none */
+	int highlight_line;      /* :highlight — 1 = show the current line reversed */
 
 	/* --- color-escape --- */
 	char esc_sgr[ESC_SGR_MAX]; /* SGR sequence active at the current line */

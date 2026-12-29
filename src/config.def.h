@@ -24,6 +24,9 @@
 #define CFG_UNDOFILE 0       /* uf   — persist undo history to disk */
 #define CFG_SYNTAX 1         /* syn  — syntax highlighting */
 
+/* :highlight — highlight the current line, at startup: 1 = on, 0 = off. */
+#define CFG_HIGHLIGHT 0
+
 /* :run color-escape — render SGR escape sequences in the document as colour
  * instead of as literal text; suppresses the syntax colorizer while on.
  *
