@@ -128,14 +128,28 @@ shared_yank_in(struct editor *g)
 }
 
 void
+yank_file_path(const struct editor *g, char *buf, size_t size)
+{
+	/*
+	 * == Build the path of the per-session yank file ==
+	 *
+	 * Writes /tmp/vic-<epoch>-<pid>.dat into buf (size bytes).  The epoch
+	 * counts whole seconds, so two sessions can share it; the process
+	 * number keeps their files apart.
+	 */
+	snprintf(buf, size, "/tmp/vic-%ld-%ld.dat", (long)g->session_epoch,
+	         (long)getpid());
+}
+
+void
 yank_sync_out(struct editor *g)
 {
 	/*
 	 * == Write the current register to a per-session temp file ==
 	 *
-	 * The temp file lives at /tmp/vic-<epoch>.dat and lets ex commands
-	 * (e.g. :put) read the current register without going through a pipe.
-	 * Errors are silently ignored.
+	 * The temp file lives at the path of yank_file_path and lets ex
+	 * commands (e.g. :put) read the current register without going
+	 * through a pipe.  Errors are silently ignored.
 	 */
 	char path[64];
 	const char *s = g->reg[g->ydreg];
@@ -143,7 +157,7 @@ yank_sync_out(struct editor *g)
 
 	if (!s)
 		return;
-	snprintf(path, sizeof(path), "/tmp/vic-%ld.dat", (long)g->session_epoch);
+	yank_file_path(g, path, sizeof(path));
 	fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
 	if (fd < 0)
 		return;
@@ -157,15 +171,15 @@ yank_sync_in(struct editor *g)
 	/*
 	 * == Load the current register from the per-session temp file ==
 	 *
-	 * Counterpart to yank_sync_out: reads /tmp/vic-<epoch>.dat back into
-	 * the active register.  Used when ex commands place text there for
+	 * Counterpart to yank_sync_out: reads the file back into the
+	 * active register.  Used when ex commands place text there for
 	 * later :put.  No-op if the file does not exist.
 	 */
 	char path[64];
 	char *content;
 	size_t len;
 
-	snprintf(path, sizeof(path), "/tmp/vic-%ld.dat", (long)g->session_epoch);
+	yank_file_path(g, path, sizeof(path));
 	content = xmalloc_open_read_close(path, &len);
 	if (!content)
 		return;

@@ -172,6 +172,17 @@ term_cursor_shape_update_for_mode(struct editor *x)
 
 /* ---- fixture ------------------------------------------------------------- */
 
+/* The yank file is named after the process, so every run of the test
+ * would otherwise leave a new one behind. */
+static void
+drop_yank_file(void)
+{
+	char path[64];
+
+	yank_file_path(&g, path, sizeof(path));
+	unlink(path);
+}
+
 static void
 init(const char *content)
 {
@@ -220,12 +231,7 @@ init(const char *content)
 		g.mark[i] = -1;
 	new_screen(&g, (int)g.rows, (int)g.columns);
 	next_key = '\n';
-	{
-		char path[64];
-
-		snprintf(path, sizeof(path), "/tmp/vic-%ld.dat", (long)g.session_epoch);
-		unlink(path);
-	}
+	drop_yank_file();
 }
 
 static const char *
@@ -1343,5 +1349,6 @@ main(void)
 
 	test_every_key_keeps_the_buffer_valid();
 
+	drop_yank_file();
 	SUMMARY();
 }

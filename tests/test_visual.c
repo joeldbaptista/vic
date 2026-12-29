@@ -167,6 +167,17 @@ find_pair(struct editor *gg, int p, const char c)
 
 /* ---- fixture ------------------------------------------------------------- */
 
+/* The yank file is named after the process, so every run of the test
+ * would otherwise leave a new one behind. */
+static void
+drop_yank_file(void)
+{
+	char path[64];
+
+	yank_file_path(&g, path, sizeof(path));
+	unlink(path);
+}
+
 static void
 init(const char *content)
 {
@@ -199,16 +210,11 @@ init(const char *content)
 	errors = 0;
 	filter_calls = 0;
 	/*
-	 * operator.c mirrors the active register into /tmp/vic-<epoch>.dat and
-	 * visual put reads it back, so a leftover file would carry a register
+	 * operator.c mirrors the active register into the file of
+	 * yank_file_path and visual put reads it back, so a leftover file would carry a register
 	 * from one test into the next.  Remove it for every test.
 	 */
-	{
-		char path[64];
-
-		snprintf(path, sizeof(path), "/tmp/vic-%ld.dat", (long)g.session_epoch);
-		unlink(path);
-	}
+	drop_yank_file();
 }
 
 static const char *
@@ -977,5 +983,6 @@ main(void)
 	test_block_insert_replay_skips_short_rows();
 	test_block_insert_replay_single_row();
 
+	drop_yank_file();
 	SUMMARY();
 }

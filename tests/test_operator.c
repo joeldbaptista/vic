@@ -16,7 +16,7 @@
  * showmatching, status_line, status_line_bold, status_line_bold_errno.
  *
  * The shared ("+) register persists to $XDG_CACHE_HOME/vic/yank and the
- * active register to /tmp/vic-<epoch>.dat, so main() redirects
+ * active register to /tmp/vic-<epoch>-<pid>.dat, so main() redirects
  * XDG_CACHE_HOME into a scratch directory before any test runs: a unit
  * test must not write to the user's real cache.
  */
@@ -29,6 +29,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static struct editor g;
@@ -171,6 +172,17 @@ find_pair(struct editor *gg, int p, const char c)
 
 /* ---- fixture ------------------------------------------------------------- */
 
+/* The yank file is named after the process, so every run of the test
+ * would otherwise leave a new one behind. */
+static void
+drop_yank_file(void)
+{
+	char path[64];
+
+	yank_file_path(&g, path, sizeof(path));
+	unlink(path);
+}
+
 static void
 init(const char *content)
 {
@@ -196,6 +208,7 @@ init(const char *content)
 	g.undo_queue_state = UNDO_EMPTY;
 	g.term_orig.c_cc[VERASE] = 127;
 	g.session_epoch = 424242;
+	drop_yank_file();
 	g.ydreg = 0;
 	errors = 0;
 	ydreg_resets = 0;
@@ -885,6 +898,36 @@ test_filter_failed_range(void)
 	CHECK(ydreg_resets == 1);
 }
 
+/* ---- the per-session yank file ------------------------------------------- */
+
+static void
+test_yank_file_is_private_to_the_process(void)
+{
+	pid_t pid;
+	int st;
+
+	/* A second session that started in the same second has the same
+	 * epoch.  Its register must not replace the one of this session. */
+	init("one\n");
+	g.reg[g.ydreg] = xstrdup("mine\n");
+	yank_sync_out(&g);
+
+	pid = fork();
+	if (pid == 0) {
+		free(g.reg[g.ydreg]);
+		g.reg[g.ydreg] = xstrdup("other\n");
+		yank_sync_out(&g);
+		drop_yank_file();
+		_exit(0);
+	}
+	CHECK(pid > 0);
+	CHECK(waitpid(pid, &st, 0) == pid);
+
+	yank_sync_in(&g);
+	CHECK(strcmp(g.reg[g.ydreg], "mine\n") == 0);
+	CHECK(g.regtype[g.ydreg] == WHOLE);
+}
+
 int
 main(void)
 {
@@ -954,5 +997,8 @@ main(void)
 	test_filter_keeps_dot_when_the_buffer_changed();
 	test_filter_failed_range();
 
+	test_yank_file_is_private_to_the_process();
+
+	drop_yank_file();
 	SUMMARY();
 }
