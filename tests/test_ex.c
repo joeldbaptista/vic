@@ -799,6 +799,31 @@ test_features(void)
 	CHECK(g.status_buffer[0] != '\0');
 }
 
+static void
+test_highlight_toggles(void)
+{
+	init("one\ntwo\n");
+	g.dot = 4;
+	g.refresh_last_screenbegin = 0;
+	ex("hi");
+	CHECK(g.highlight_line == 1);
+	/* The next refresh must not take the fast path. */
+	CHECK(g.refresh_last_screenbegin == -1);
+	/* Only the display changes. */
+	CHECK(g.dot == 4);
+	CHECK(g.visual_mode == 0);
+	CHECK(strcmp(dump(), "one\ntwo\n") == 0);
+
+	g.refresh_last_screenbegin = 0;
+	ex("highlight");
+	CHECK(g.highlight_line == 0);
+	CHECK(g.refresh_last_screenbegin == -1);
+
+	/* One letter is too short. */
+	ex("h");
+	CHECK(g.highlight_line == 0);
+}
+
 /* ---- :write ------------------------------------------------------------- */
 
 static void
@@ -1217,6 +1242,7 @@ main(void)
 	test_list();
 	test_version();
 	test_features();
+	test_highlight_toggles();
 
 	test_write_to_the_current_file();
 	test_write_to_a_named_file();

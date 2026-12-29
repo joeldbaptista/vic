@@ -620,6 +620,53 @@ test_refresh_in_visual_mode_always_redraws(void)
 	CHECK(place_calls > 1);
 }
 
+static void
+test_highlight_line_follows_the_cursor(void)
+{
+	init("one\ntwo\nthree\n");
+	refresh(&g, TRUE);
+	g.highlight_line = 1;
+	refresh(&g, FALSE);
+	CHECK(strncmp(row(0), "\033[7mone\033[m", 10) == 0);
+	CHECK(row_is(1, "two"));
+
+	g.dot = 5;
+	refresh(&g, FALSE);
+	CHECK(row_is(0, "one"));
+	CHECK(strncmp(row(1), "\033[7mtwo\033[m", 10) == 0);
+	CHECK(row_is(2, "three"));
+}
+
+static void
+test_highlight_line_looks_like_linewise_visual(void)
+{
+	char want[256];
+
+	init("one\ntwo\n");
+	g.dot = 4;
+	visual_enter(&g, 2);
+	refresh(&g, TRUE);
+	snprintf(want, sizeof(want), "%s", row(1));
+
+	init("one\ntwo\n");
+	g.dot = 4;
+	g.highlight_line = 1;
+	refresh(&g, TRUE);
+	CHECK(strcmp(row(1), want) == 0);
+}
+
+static void
+test_highlight_line_yields_to_a_selection(void)
+{
+	init("one two\n");
+	g.highlight_line = 1;
+	visual_enter(&g, 1);
+	g.dot = 2;
+	refresh(&g, TRUE);
+	/* Only the selected word is reversed, so it stays visible. */
+	CHECK(strncmp(row(0), "\033[7mone\033[m two", 14) == 0);
+}
+
 /* ---- refresh: horizontal scrolling -------------------------------------- */
 
 static void
@@ -793,6 +840,9 @@ main(void)
 	test_refresh_redraws_when_scrolled();
 	test_refresh_redraws_when_the_highlight_changes();
 	test_refresh_in_visual_mode_always_redraws();
+	test_highlight_line_follows_the_cursor();
+	test_highlight_line_looks_like_linewise_visual();
+	test_highlight_line_yields_to_a_selection();
 
 	test_refresh_horizontal_offset();
 	test_refresh_redraws_when_the_offset_changes();

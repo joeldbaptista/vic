@@ -388,6 +388,8 @@ format_line(struct editor *g, int src, int line_no, int cur_line,
 	 *   - tab expansion (each tab fills to the next tabstop)
 	 *   - control-character escaping (^X notation)
 	 *   - visual-selection, search-highlight, and syntax-color SGR sequences
+	 *   - the current line drawn as a linewise selection, if highlight_line
+	 *     is set and no visual mode is active
 	 *   - trailing space padding to text_cols
 	 *
 	 * Past-end rows render as a single '~' in the gutter column.
@@ -410,6 +412,12 @@ format_line(struct editor *g, int src, int line_no, int cur_line,
 	int cur_attr = ATTR_NORMAL;
 	int have_visual = visual_get_range(g, &vstart, &vstop, &vbuftype);
 	(void)vbuftype;
+	/* A real selection takes precedence: the reversed line would hide it. */
+	if (g->highlight_line && g->visual_mode == 0) {
+		vstart = begin_line(g, g->dot);
+		vstop = end_line(g, g->dot);
+		have_visual = 1;
+	}
 	int bv_col_left = 0, bv_col_right = 0;
 	int bv_row_top = -1, bv_row_bot_end = -1;
 	int have_block_visual = (g->visual_mode == 3 && g->visual_anchor != -1);
@@ -710,7 +718,7 @@ refresh(struct editor *g, int full_screen)
 	 * - full_screen=TRUE forces all lines to be redrawn (used after :e,
 	 *   window resize, or Ctrl-L).
 	 * - Returns early (cursor move only) when nothing has changed and
-	 *   visual/relative-number modes are off.
+	 *   visual/relative-number/highlight-line modes are off.
 	 * - Compiles the highlight regex once per refresh for hlsearch.
 	 * - Pre-scans lines above screenbegin to seed the colorizer state, and
 	 *   the carried SGR sequence when 'color-escape' is active.
@@ -745,7 +753,7 @@ refresh(struct editor *g, int full_screen)
 	if (!full_screen && g->screenbegin == g->refresh_last_screenbegin &&
 	    g->offset == g->scr_old_offset &&
 	    g->modified_count == g->refresh_last_modified_count && g->undo_q == 0 &&
-	    g->visual_mode == 0 && !IS_RELATIVENUMBER(g)) {
+	    g->visual_mode == 0 && !g->highlight_line && !IS_RELATIVENUMBER(g)) {
 		place_cursor(g, g->crow, g->ccol + (int)lnum_width);
 		if (!g->keep_index)
 			g->cindex = g->ccol + g->offset;

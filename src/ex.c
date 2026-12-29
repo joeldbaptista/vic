@@ -618,6 +618,24 @@ colon_do_mark(struct editor *g, const struct colon_state *cs)
 }
 
 static void
+colon_do_highlight(struct editor *g, const struct colon_state *cs)
+{
+	/*
+	 * == :highlight — toggle the highlight of the current line ==
+	 *
+	 * While it is on, the line of the cursor is drawn like a linewise
+	 * visual selection, and the highlight follows the cursor.  Only the
+	 * display changes: no selection exists, so operators are unaffected.
+	 *
+	 * Dropping `refresh_last_screenbegin` makes the next refresh redraw
+	 * the rows, since neither the text nor the cursor changed.
+	 */
+	(void)cs;
+	g->highlight_line = !g->highlight_line;
+	g->refresh_last_screenbegin = -1;
+}
+
+static void
 colon_do_list(struct editor *g, const struct colon_state *cs)
 {
 	/*
@@ -1548,6 +1566,7 @@ static const struct colon_entry colon_cmds[] = {
     {"features", 1, colon_do_features},
     {"file", 2, colon_do_file}, /* 'fi' to avoid clash with 'f'=features */
     {"global", 1, colon_do_global},
+    {"highlight", 2, colon_do_highlight},
     {"list", 1, colon_do_list},
     {"mark", 2, colon_do_mark},         /* 'ma' to avoid single-letter ambiguity */
     {"metadata", 2, colon_do_metadata}, /* 'me' to avoid clash with 'ma'=mark */

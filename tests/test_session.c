@@ -538,6 +538,7 @@ test_init_globals(void)
 	CHECK(((g.setops & VI_SYNTAX) != 0) == (CFG_SYNTAX != 0));
 	CHECK(((g.setops & VI_AUTOINDENT) != 0) == (CFG_AUTOINDENT != 0));
 	CHECK(g.color_escape == (CFG_COLORESCAPE ? 1 : 0));
+	CHECK(g.highlight_line == (CFG_HIGHLIGHT ? 1 : 0));
 
 	/* Every offset field that used to be a NULL pointer starts at -1. */
 	CHECK(g.rstart == -1);
