@@ -72,7 +72,7 @@ Last updated: 2026-10-22.
 
 ## Command mode / ex subset
 
-- File/session commands: `:w`, `:q`, `:wq`, `:x`, `:e`.
+- File/session commands: `:w`, `:q`, `:wq`, `:x`, `:e`, `:rel`.
 - Option handling via `:set` for documented options.
 - Global command: `:g/pattern/cmd` — execute a colon command on every line matching a regex.
 - Inverse global: `:v/pattern/cmd` — execute a colon command on every line that does **not** match.

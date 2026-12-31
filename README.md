@@ -131,6 +131,7 @@ with `'a`–`'z` jump motions.
 |---------|--------|
 | `:w` `:q` `:wq` `:x` | write, quit, and combinations |
 | `:e file` | edit another file |
+| `:rel` | re-read the current file from disk |
 | `:r file` | read file into buffer |
 | `:s/pat/repl/flags` | substitute |
 | `:%s/pat/repl/g` | global substitute |
@@ -183,7 +184,10 @@ with an unmodified buffer and no half-typed command, so it never
 interrupts editing. The cursor and the top line keep their byte offsets,
 which for an appended-to file means the same lines. A re-read discards
 undo history and marks, as `:edit` does. Each check costs one `stat`;
-each actual change costs a full re-read of the file.
+each actual change costs a full re-read of the file. `:rel` performs the
+same re-read on demand, so it needs neither `autoread` nor a read-only
+buffer. It keeps the line and the column of the cursor instead of its
+byte offset, clamping each into the text that arrived.
 
 `tabstop` is re-seeded from the file type every time a file is opened, so
 the default above applies only to file types that declare no width of their

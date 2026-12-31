@@ -272,9 +272,16 @@ of the last selection and can be used as ex addresses.
 | `:wq` / `:x`          | write and quit                             |
 | `:wn`                 | write and advance to next file             |
 | `:e file`             | edit file (fails if unsaved; `:e!` forces) |
+| `:rel`                | re-read the current file (`:rel!` forces)  |
 | `:n`                  | next file in argument list                 |
 | `:prev` / `:p`        | previous file                              |
 | `:rew`                | rewind to first file                       |
+
+`:rel` reads the current file again from disk, so it picks up a change
+another program made and throws away an unsaved change of your own. The
+cursor keeps the line and the column it was on: a cursor past the new
+last line lands on that last line, and a column past the end of its new
+line lands on the last column of that line.
 
 ### Editing
 
