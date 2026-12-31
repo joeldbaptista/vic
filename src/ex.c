@@ -13,6 +13,7 @@
 #include "ex.h"
 
 #include "buffer.h"
+#include "codepoint.h"
 #include "excore.h"
 #include "line.h"
 #include "motion.h"
@@ -554,6 +555,71 @@ colon_do_edit(struct editor *g, const struct colon_state *cs)
 	free(g->reg[g->ydreg]);
 	g->reg[g->ydreg] = NULL;
 	status_line(g, "'%s'%s%s %uL, %uC", fn,
+	            (size < 0 ? " [New file]" : ""),
+	            (g->readonly_mode ? " [Readonly]" : ""),
+	            count_lines(g, 0, text_len(g) - 1),
+	            text_len(g));
+}
+
+static void
+colon_do_reload(struct editor *g, const struct colon_state *cs)
+{
+	/*
+	 * == :reload — read the current file again from disk ==
+	 *
+	 * Discards the buffer and fills it again from the current file, so
+	 * every change since the last write is lost.  It refuses if the buffer
+	 * has unsaved changes and ! is not given, and it refuses if no file is
+	 * behind the buffer.  Undo history and marks go away, exactly as they
+	 * do for :edit.
+	 *
+	 * The difference from :edit with no argument is the cursor.  :edit puts
+	 * it on the first byte, while :reload keeps the line and the column it
+	 * was on, each clamped into the text that arrived: a cursor past the
+	 * new last line lands on the last line, and a column past the end of
+	 * its new line lands on the last column of that line.  The line the
+	 * screen starts at is kept the same way, so the view holds still when
+	 * the file still reaches that far.
+	 *
+	 * The position is held as a line and a column, not as a byte offset,
+	 * because the offset of a line moves whenever a line above it changes
+	 * length.  (The autoread re-read does keep byte offsets, which suits
+	 * the file that only grows at its end.)
+	 */
+	int line;
+	int col;
+	int top;
+	int size;
+
+	if (cs->e >= 0) {
+		status_line_bold(g, "No address allowed on this command");
+		return;
+	}
+	if (g->modified_count && !cs->useforce) {
+		status_line_bold(g, "No write since last change (:%s! overrides)", cs->cmd);
+		return;
+	}
+	if (g->current_filename == NULL) {
+		status_line_bold(g, "No current filename");
+		return;
+	}
+
+	line = count_lines(g, 0, g->dot);
+	col = get_column(g, g->dot);
+	top = count_lines(g, 0, g->screenbegin);
+
+	size = init_text_buffer(g, g->current_filename);
+
+	/* find_line clamps a line number past the end to the last line, and
+	 * move_to_col clamps a column past the end of its line to the newline
+	 * that closes it.  Normal mode keeps the cursor off that newline
+	 * unless the line is empty, which is the step after it. */
+	g->screenbegin = find_line(g, top);
+	g->dot = move_to_col(g, find_line(g, line), col);
+	if (text_char(g, g->dot) == '\n' && g->dot > begin_line(g, g->dot))
+		g->dot = cp_prev(g, g->dot);
+
+	status_line(g, "'%s'%s%s %uL, %uC", g->current_filename,
 	            (size < 0 ? " [New file]" : ""),
 	            (g->readonly_mode ? " [Readonly]" : ""),
 	            count_lines(g, 0, text_len(g) - 1),
@@ -1493,7 +1559,7 @@ colon_do_filter(struct editor *g, int q, int r, const char *cmd)
 			status_line_bold(g, "!%s: exit %d", cmd,
 			                 (status >= 0 && WIFEXITED(status))
 			                     ? WEXITSTATUS(status)
-					     : -1);
+			                     : -1);
 		free(emsg);
 		return;
 	}
@@ -1548,7 +1614,8 @@ filter_prompt_and_run(struct editor *g, int q, int r, const char *prompt)
  * Ordering rules that matter:
  *   features before file     — 'f' → features; 'fi' mismatches "fe..." → file
  *   set before substitute    — 'se' → set (min=2); 's' skips set → substitute
- *   read before rewind       — 'r','re' → read; 'rew' mismatches "rea" → rewind
+ *   read before reload/rewind — 'r','re' → read; 'rel' and 'rew' mismatch
+ *                              "rea", so they reach reload and rewind
  *   vglobal before version   — 'v' → vglobal; 've' mismatches "vg" → version
  *   mark / metadata          — both min=2 and diverge at 'a'/'e', so 'm'
  *                              alone matches neither; order doesn't matter
@@ -1574,6 +1641,7 @@ static const struct colon_entry colon_cmds[] = {
     {"prev", 1, colon_do_quit},
     {"quit", 1, colon_do_quit},
     {"read", 1, colon_do_read},
+    {"reload", 3, colon_do_reload}, /* 'rel' to avoid clash with 'r'/'re'=read */
     {"rewind", 3, colon_do_rewind}, /* 'rew' to avoid clash with 'r'/'re'=read */
     {"run", 2, colon_do_run},       /* 'ru' to avoid clash with 'r'=read */
     {"set", 2, colon_do_set},       /* 'se' to avoid clash with 's'=substitute */

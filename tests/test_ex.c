@@ -24,6 +24,7 @@
  * optind is global state that :q and :n read, so the fixture resets it.
  */
 #include "buffer.h"
+#include "codepoint.h"
 #include "ex.h"
 #include "operator.h"
 #include "pt.h"
@@ -1048,6 +1049,202 @@ test_read_missing_file(void)
 	CHECK(strcmp(dump(), "one\n") == 0);
 }
 
+/* ---- :reload ------------------------------------------------------------ */
+
+/* Put content in path, as another program would. */
+static void
+spill(const char *path, const char *content)
+{
+	size_t n = strlen(content);
+	int fd = open(path, O_WRONLY | O_TRUNC);
+
+	if (fd < 0 || write(fd, content, n) != (ssize_t)n)
+		abort();
+	close(fd);
+}
+
+static void
+test_reload_rereads_the_file(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "one\ntwo\nthree\n");
+	init("one\ntwo\nthree\n");
+	g.current_filename = xstrdup(path);
+	g.dot = 4; /* line 2, column 0 */
+
+	/* The file changes under the editor. */
+	spill(path, "one\nTWO\nthree\nfour\n");
+	ex("rel");
+	CHECK(strcmp(dump(), "one\nTWO\nthree\nfour\n") == 0);
+	CHECK(g.dot == 4);
+	CHECK(g.modified_count == 0);
+	unlink(path);
+}
+
+static void
+test_reload_keeps_the_line_and_the_column(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "aaaa\nbbbb\ncccc\n");
+	init("aaaa\nbbbb\ncccc\n");
+	g.current_filename = xstrdup(path);
+	g.dot = 12; /* line 3, column 2 */
+
+	/* Every line above the cursor changes length, so no byte offset
+	 * denotes line 3 column 2 any more. */
+	spill(path, "a\nbbbbbbbbbb\ncccc\n");
+	ex("rel");
+	CHECK(strcmp(dump(), "a\nbbbbbbbbbb\ncccc\n") == 0);
+	CHECK(g.dot == 15); /* "cccc" starts at 13 */
+	CHECK(get_column(&g, g.dot) == 2);
+	unlink(path);
+}
+
+static void
+test_reload_clamps_the_line_to_the_last_one(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "one\ntwo\nthree\nfour\n");
+	init("one\ntwo\nthree\nfour\n");
+	g.current_filename = xstrdup(path);
+	g.dot = 15; /* line 4, column 1 */
+
+	/* The file loses the two last lines. */
+	spill(path, "one\ntwo\n");
+	ex("rel");
+	CHECK(strcmp(dump(), "one\ntwo\n") == 0);
+	/* Line 4 is gone, so the cursor lands on line 2, column 1. */
+	CHECK(g.dot == 5);
+	unlink(path);
+}
+
+static void
+test_reload_clamps_the_column_to_the_line_end(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "one\nlong line here\n");
+	init("one\nlong line here\n");
+	g.current_filename = xstrdup(path);
+	g.dot = 13; /* line 2, column 9 */
+
+	/* Line 2 gets shorter than the column of the cursor. */
+	spill(path, "one\nab\n");
+	ex("rel");
+	CHECK(strcmp(dump(), "one\nab\n") == 0);
+	/* The last column of the new line 2 is column 1, the "b". */
+	CHECK(g.dot == 5);
+	CHECK(get_column(&g, g.dot) == 1);
+
+	/* An empty line has one position only. */
+	spill(path, "one\n\n");
+	g.dot = 5;
+	ex("rel");
+	CHECK(strcmp(dump(), "one\n\n") == 0);
+	CHECK(g.dot == 4);
+	unlink(path);
+}
+
+static void
+test_reload_keeps_the_top_line(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "1\n2\n3\n4\n5\n6\n7\n8\n");
+	init("1\n2\n3\n4\n5\n6\n7\n8\n");
+	g.current_filename = xstrdup(path);
+	g.screenbegin = 8; /* the screen starts at line 5 */
+	g.dot = 10;        /* line 6 */
+
+	spill(path, "11\n22\n33\n44\n55\n66\n77\n88\n");
+	ex("rel");
+	/* Line 5 now starts at byte 12, and line 6 at byte 15. */
+	CHECK(g.screenbegin == 12);
+	CHECK(g.dot == 15);
+
+	/* A file too short for that top line starts the screen at its last
+	 * line. */
+	spill(path, "11\n22\n");
+	g.screenbegin = 12;
+	g.dot = 15;
+	ex("rel");
+	CHECK(g.screenbegin == 3);
+	unlink(path);
+}
+
+static void
+test_reload_discards_the_changes_in_the_buffer(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "one\ntwo\n");
+	init("one\ntwo\n");
+	g.current_filename = xstrdup(path);
+
+	/* An unsaved buffer is protected. */
+	ex("1d");
+	CHECK(g.modified_count != 0);
+	ex("rel");
+	CHECK(said("No write since last change"));
+	CHECK(strcmp(dump(), "two\n") == 0);
+
+	/* The ! throws the changes away. */
+	ex("rel!");
+	CHECK(strcmp(dump(), "one\ntwo\n") == 0);
+	CHECK(g.modified_count == 0);
+	unlink(path);
+}
+
+static void
+test_reload_without_a_file(void)
+{
+	init("one\n");
+	ex("rel");
+	CHECK(said("No current filename"));
+	CHECK(strcmp(dump(), "one\n") == 0);
+}
+
+static void
+test_reload_refuses_an_address(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "one\ntwo\n");
+	init("one\ntwo\n");
+	g.current_filename = xstrdup(path);
+	spill(path, "changed\n");
+	ex("1 rel");
+	CHECK(said("No address allowed"));
+	CHECK(strcmp(dump(), "one\ntwo\n") == 0);
+	unlink(path);
+}
+
+static void
+test_reload_needs_three_letters(void)
+{
+	char path[64];
+
+	mktemp_path(path, sizeof(path));
+	spill(path, "one\n");
+	init("one\n");
+	g.current_filename = xstrdup(path);
+
+	/* 're' is still :read, which inserts the file after the line. */
+	ex("re");
+	CHECK(strcmp(dump(), "one\none\n") == 0);
+	unlink(path);
+}
+
 /* ---- :quit -------------------------------------------------------------- */
 
 static void
@@ -1262,6 +1459,16 @@ main(void)
 	test_read_a_file();
 	test_read_is_undoable();
 	test_read_missing_file();
+
+	test_reload_rereads_the_file();
+	test_reload_keeps_the_line_and_the_column();
+	test_reload_clamps_the_line_to_the_last_one();
+	test_reload_clamps_the_column_to_the_line_end();
+	test_reload_keeps_the_top_line();
+	test_reload_discards_the_changes_in_the_buffer();
+	test_reload_without_a_file();
+	test_reload_refuses_an_address();
+	test_reload_needs_three_letters();
 
 	test_quit_clean();
 	test_quit_refuses_unsaved_changes();
