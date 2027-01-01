@@ -23,7 +23,8 @@
 #define ATTR_PREPROC 3
 #define ATTR_KEYWORD 4
 #define ATTR_NUMBER 5
-#define ATTR_COUNT 6
+#define ATTR_ITALIC 6
+#define ATTR_COUNT 7
 
 /*
  * colorize_fn - scan one line and fill a per-byte attribute array.

@@ -13,7 +13,8 @@
  *   ATTR_KEYWORD  — headings, bold, horizontal rules
  *   ATTR_COMMENT  — blockquotes, HTML comments
  *   ATTR_STRING   — inline code, fenced code block content
- *   ATTR_PREPROC  — italic, link label [...]
+ *   ATTR_ITALIC   — italic
+ *   ATTR_PREPROC  — link label [...]
  *   ATTR_NUMBER   — link URL (...)
  */
 #include "color_testutil.h"
@@ -118,22 +119,22 @@ test_inline_code_multiline(void)
 {
 	int st;
 
-	/* open: rest of line is code, state → MD_CODE_SPAN = 5 */
+	/* open: rest of line is code, state → MD_CODE_SPAN = 7 */
 	st = CHECK_COLOR(MD, 0, "a `co", "..SSS");
-	CHECK(st == 5);
+	CHECK(st == 7);
 	/* middle line: all code, even bold markers */
-	st = CHECK_COLOR(MD, 5, "# **m", "SSSSS");
-	CHECK(st == 5);
+	st = CHECK_COLOR(MD, 7, "# **m", "SSSSS");
+	CHECK(st == 7);
 	/* close, then normal scanning resumes */
-	st = CHECK_COLOR(MD, 5, "de` **b**", "SSS.KKKKK");
+	st = CHECK_COLOR(MD, 7, "de` **b**", "SSS.KKKKK");
 	CHECK(st == 0);
 	/* blank line ends an unclosed span */
-	st = CHECK_COLOR(MD, 5, "", "");
+	st = CHECK_COLOR(MD, 7, "", "");
 	CHECK(st == 0);
-	st = CHECK_COLOR(MD, 5, "  ", "..");
+	st = CHECK_COLOR(MD, 7, "  ", "..");
 	CHECK(st == 0);
 	/* a fence ends an unclosed span and opens a code block */
-	st = CHECK_COLOR(MD, 5, "```c", "SSSS");
+	st = CHECK_COLOR(MD, 7, "```c", "SSSS");
 	CHECK(st == 1);
 }
 
@@ -148,8 +149,8 @@ test_inline_code_runs(void)
 	st = CHECK_COLOR(MD, 0, "`a``b` c", "SSSSSS..");
 	CHECK(st == 0);
 	st = CHECK_COLOR(MD, 0, "``a`", "SSSS");
-	CHECK(st == 6);
-	st = CHECK_COLOR(MD, 6, "b` c`` d", "SSSSSS..");
+	CHECK(st == 8);
+	st = CHECK_COLOR(MD, 8, "b` c`` d", "SSSSSS..");
 	CHECK(st == 0);
 }
 
@@ -202,7 +203,38 @@ test_italic(void)
 {
 	int st;
 
-	st = CHECK_COLOR(MD, 0, "*italic*", "PPPPPPPP");
+	st = CHECK_COLOR(MD, 0, "*italic*", "IIIIIIII");
+	CHECK(st == 0);
+	st = CHECK_COLOR(MD, 0, "a _it_ b", "..IIII..");
+	CHECK(st == 0);
+}
+
+static void
+test_italic_multiline(void)
+{
+	int st;
+
+	/* open: rest of line italic, state → MD_EM_STAR = 5 */
+	st = CHECK_COLOR(MD, 0, "*hello", "IIIIII");
+	CHECK(st == 5);
+	/* close on the next line, then normal scanning resumes */
+	st = CHECK_COLOR(MD, 5, "there* x", "IIIIII..");
+	CHECK(st == 0);
+	/* middle line: all italic, even a heading-like line */
+	st = CHECK_COLOR(MD, 0, "*a", "II");
+	CHECK(st == 5);
+	st = CHECK_COLOR(MD, 5, "# mid", "IIIII");
+	CHECK(st == 5);
+	/* blank line ends an unclosed span */
+	st = CHECK_COLOR(MD, 5, "", "");
+	CHECK(st == 0);
+	/* a fence ends an unclosed span and opens a code block */
+	st = CHECK_COLOR(MD, 5, "```c", "SSSS");
+	CHECK(st == 1);
+	/* underscore variant, MD_EM_UNDER = 6 */
+	st = CHECK_COLOR(MD, 0, "a _it", "..III");
+	CHECK(st == 6);
+	st = CHECK_COLOR(MD, 6, "al_ b", "III..");
 	CHECK(st == 0);
 }
 
@@ -257,6 +289,7 @@ main(void)
 	test_bold();
 	test_bold_multiline();
 	test_italic();
+	test_italic_multiline();
 	test_links();
 	test_html_comment();
 	SUMMARY();

@@ -15,6 +15,7 @@
  *   'P'  ATTR_PREPROC
  *   'K'  ATTR_KEYWORD
  *   'N'  ATTR_NUMBER
+ *   'I'  ATTR_ITALIC
  *
  * Example:
  *   int st = CHECK_COLOR(fn, 0, "int x;", "KKK...");
@@ -38,6 +39,7 @@ attr_char(int a)
     case ATTR_PREPROC: return 'P';
     case ATTR_KEYWORD: return 'K';
     case ATTR_NUMBER:  return 'N';
+    case ATTR_ITALIC:  return 'I';
     default:           return '?';
     }
 }
@@ -52,6 +54,7 @@ attr_decode(char c)
     case 'P': return ATTR_PREPROC;
     case 'K': return ATTR_KEYWORD;
     case 'N': return ATTR_NUMBER;
+    case 'I': return ATTR_ITALIC;
     default:  return ATTR_NORMAL;
     }
 }
