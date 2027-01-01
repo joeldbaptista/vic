@@ -5,7 +5,8 @@
  *   ATTR_KEYWORD  — headings (#, ##, ...), bold (**...**), horiz. rules
  *   ATTR_COMMENT  — blockquotes (>) and HTML comments (<!-- ... -->)
  *   ATTR_STRING   — inline code (`...`) and fenced code block content
- *   ATTR_PREPROC  — italic (*...* / _..._) and link label ([...])
+ *   ATTR_ITALIC   — italic (*...* / _..._)
+ *   ATTR_PREPROC  — link label ([...])
  *   ATTR_NUMBER   — link URL ((http://...))
  *
  * Cross-line state:
@@ -14,12 +15,14 @@
  *   MD_HTML_CMT   - inside an HTML comment (<!-- ... -->)
  *   MD_BOLD_STAR  - inside **...** that spans lines
  *   MD_BOLD_UNDER - inside __...__ that spans lines
+ *   MD_EM_STAR    - inside *...* that spans lines
+ *   MD_EM_UNDER   - inside _..._ that spans lines
  *   MD_CODE_SPAN  - inside `...` that spans lines; MD_CODE_SPAN + n is a
  *                   span opened by n + 1 backticks, so this must be last
  *
- * Bold and code spans end at their closing marker, a blank line or a
- * fence, as they cannot cross a paragraph break; this also keeps a stray
- * '**' or '`' from coloring the rest of the file.
+ * Bold, italic and code spans end at their closing marker, a blank line
+ * or a fence, as they cannot cross a paragraph break; this also keeps a
+ * stray '*', '**' or '`' from coloring the rest of the file.
  */
 #include "color.h"
 #include <string.h>
@@ -30,7 +33,9 @@ enum {
 	MD_HTML_CMT = 2,
 	MD_BOLD_STAR = 3,
 	MD_BOLD_UNDER = 4,
-	MD_CODE_SPAN = 5,
+	MD_EM_STAR = 5,
+	MD_EM_UNDER = 6,
+	MD_CODE_SPAN = 7,
 };
 
 static void
@@ -86,6 +91,21 @@ bold_end(const char *line, int len, int i, char c)
 }
 
 static int
+em_end(const char *line, int len, int i, char c)
+{
+	/*
+	 * == Find the closing single c marker at or after byte i ==
+	 *
+	 * Returns the byte offset just past the marker, or -1 if the line
+	 * has none.
+	 */
+	for (; i < len; i++)
+		if (line[i] == c)
+			return i + 1;
+	return -1;
+}
+
+static int
 tick_run(const char *line, int len, int i)
 {
 	/*
@@ -126,15 +146,19 @@ md_colorize(int state, const char *line, int len, char *attrs)
 	 * == Colorize one line of Markdown and return the new cross-line state ==
 	 *
 	 * Recognises:
-	 *   Fenced code blocks (``` / ~~~)       — ATTR_PREPROC for the fence,
-	 *                                          ATTR_STRING for content lines
+	 *   Fenced code blocks (``` / ~~~)       — ATTR_STRING for the fence
+	 *                                          and for content lines
 	 *   ATX headings (#, ##, …)              — ATTR_KEYWORD
 	 *   > blockquotes                        — ATTR_COMMENT
-	 *   *bold*, _italic_, `code spans`       — ATTR_KEYWORD or ATTR_STRING
-	 *   [links](url)                         — ATTR_PREPROC for the URL
+	 *   **bold**, __bold__                   — ATTR_KEYWORD
+	 *   *italic*, _italic_                   — ATTR_ITALIC
+	 *   `code spans`                         — ATTR_STRING
+	 *   [links](url)                         — ATTR_PREPROC for the label,
+	 *                                          ATTR_NUMBER for the URL
 	 *
 	 * Cross-line state is non-zero inside a fenced code block, an HTML
-	 * comment, or a bold or code span left open at the end of the line.
+	 * comment, or a bold, italic or code span left open at the end of the
+	 * line.
 	 */
 	int i, end, n;
 
@@ -181,6 +205,23 @@ md_colorize(int state, const char *line, int len, char *attrs)
 			return state;
 		}
 		SET(0, end, ATTR_KEYWORD);
+		i = end;
+		goto inline_scan;
+	}
+
+	/* Italic continuation: as for bold. */
+	if ((state == MD_EM_STAR || state == MD_EM_UNDER) &&
+	    !is_fence(line, len)) {
+		char c = state == MD_EM_STAR ? '*' : '_';
+
+		if (is_blank(line, len))
+			return MD_NORMAL;
+		end = em_end(line, len, 0, c);
+		if (end < 0) {
+			SET(0, len, ATTR_ITALIC);
+			return state;
+		}
+		SET(0, end, ATTR_ITALIC);
 		i = end;
 		goto inline_scan;
 	}
@@ -291,12 +332,13 @@ inline_scan:
 
 		/* Italic *...* or _..._ */
 		if (c == '*' || (c == '_' && (i == 0 || line[i - 1] == ' '))) {
-			int start = i++;
-			while (i < len && line[i] != (char)c)
-				i++;
-			if (i < len)
-				i++;
-			SET(start, i, ATTR_PREPROC);
+			end = em_end(line, len, i + 1, (char)c);
+			if (end < 0) {
+				SET(i, len, ATTR_ITALIC);
+				return c == '*' ? MD_EM_STAR : MD_EM_UNDER;
+			}
+			SET(i, end, ATTR_ITALIC);
+			i = end;
 			continue;
 		}
 

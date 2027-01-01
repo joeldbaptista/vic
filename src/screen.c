@@ -56,7 +56,7 @@
  * Monochromatic scheme (vim-monochrome style, black background):
  * NORMAL = reset, COMMENT = dim (dark grey), STRING = grey (256-color 245),
  * PREPROC = bold, KEYWORD = bold (white and bold on a black background),
- * NUMBER = normal.
+ * NUMBER = normal, ITALIC = italic.
  *
  * Visual selection uses plain reverse video (\033[7m) for all syntax
  * attribute types.  Combining reverse with a syntax color (e.g. \033[7;35m)
@@ -66,11 +66,13 @@
  */
 static const char *const sgr_table[2][ATTR_COUNT] = {
     /* not in visual selection — monochrome:
-     * bold = keyword/preproc, dim = comment, grey = string */
+     * bold = keyword/preproc, dim = comment, grey = string,
+     * italic = markdown emphasis */
     {"\033[m", "\033[0;2m", "\033[0;38;5;245m", "\033[0;1m", "\033[0;1m",
-     "\033[m"},
+     "\033[m", "\033[0;3m"},
     /* inside visual selection — plain reverse video overrides syntax color */
-    {"\033[7m", "\033[7m", "\033[7m", "\033[7m", "\033[7m", "\033[7m"},
+    {"\033[7m", "\033[7m", "\033[7m", "\033[7m", "\033[7m", "\033[7m",
+     "\033[7m"},
 };
 
 void

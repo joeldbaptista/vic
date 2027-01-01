@@ -172,8 +172,9 @@ Last updated: 2026-10-22.
 - Dockerfiles: instructions (`FROM`, `RUN`, `COPY`, ...) at the head of a logical line,
   variable expansions (`$VAR`, `${VAR}`), `#` comments, quoted strings, numbers. A line
   continued with a trailing backslash does not start a new instruction on the next line.
-- The scheme is monochromatic: tokens are distinguished by SGR attribute (bold, dim, grey),
-  not by colour.
+- The scheme is monochromatic: tokens are distinguished by SGR attribute (bold, dim, grey,
+  italic), not by colour. Markdown emphasis (`*text*`, `_text_`) uses italic, so it needs a
+  terminal that supports SGR 3.
 - Opening a file also re-seeds `tabstop` from the file type, overriding the `config.h`
   default and any earlier `:set tabstop=`. Terraform and YAML use 2; awk, Dockerfile,
   Markdown, Python, Rust, shell and SQL use 4; C, C++ and makefiles use 8; every other
